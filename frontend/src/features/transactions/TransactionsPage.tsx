@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, Pencil, Plus, Undo2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Download, Pencil, Plus, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { accountsApi } from '../../api/accounts'
@@ -15,6 +15,7 @@ import { Pagination } from '../../components/ui/Pagination'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States'
 import { useToast } from '../../components/ui/Toast'
 import { formatDate, formatMoney } from '../../lib/format'
+import { downloadCsv, transactionsToCsv } from '../../lib/csvExport'
 import { signFor, signedAmountClasses } from '../../lib/transactionDisplay'
 import { useRefreshMoneyData } from '../../lib/useRefreshMoneyData'
 import { TransactionTypeBadge } from '../dashboard/TransactionTypeBadge'
@@ -83,6 +84,7 @@ export default function TransactionsPage() {
   const { filters, page, sort } = readParams(params)
   const [editing, setEditing] = useState<Transaction | null>(null)
   const [reversing, setReversing] = useState<Transaction | null>(null)
+  const [exporting, setExporting] = useState(false)
 
   const apiFilters = toApiFilters(filters, page, sort)
   const transactions = useQuery({
@@ -126,6 +128,19 @@ export default function TransactionsPage() {
     setParams(next)
   }
 
+  async function handleExport() {
+    setExporting(true)
+    try {
+      const all = await transactionsApi.list({ ...toApiFilters(filters, 0, sort), page: 0, size: 1000 })
+      const csv = transactionsToCsv(all.content, accounts.data ?? [])
+      downloadCsv(csv, `transactions-${new Date().toISOString().slice(0, 10)}.csv`)
+    } catch (error) {
+      toast.error(describeError(error))
+    } finally {
+      setExporting(false)
+    }
+  }
+
   const accountName = (id: string) => accounts.data?.find((a) => a.id === id)
   const isFiltered = Object.entries(filters).some(([key, value]) => (key === 'includeReversed' ? value : value !== ''))
   const data = transactions.data
@@ -136,12 +151,18 @@ export default function TransactionsPage() {
         title="Transactions"
         subtitle="Everything that has moved in or out of your accounts."
         actions={
-          <Link to="/transactions/new">
-            <Button>
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Add transaction
+          <>
+            <Button variant="secondary" loading={exporting} onClick={() => void handleExport()} aria-label="Export transactions as CSV">
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Export CSV
             </Button>
-          </Link>
+            <Link to="/transactions/new">
+              <Button>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Add transaction
+              </Button>
+            </Link>
+          </>
         }
       />
 
