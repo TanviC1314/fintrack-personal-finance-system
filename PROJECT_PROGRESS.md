@@ -67,3 +67,4 @@ Small follow-up features, one or two commits each.
 - [x] 2026-11-25 Search transactions by description (API parameter `q` and a search box on the transactions page)
 - [x] 2026-11-27 Budget progress colour states: amber Warning pill + text at 80-99%, red Over budget pill above 100%
 - [x] 2026-11-28 CSV export button on the transactions page (up to 1000 rows, respects current filters)
+- [x] 2026-11-29 Top expenses this month panel on the dashboard (top 5 expenses sorted by amount, alongside Recent transactions)
