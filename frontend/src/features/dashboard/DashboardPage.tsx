@@ -12,6 +12,7 @@ import { CategoryChart } from './CategoryChart'
 import { IncomeExpenseChart } from './IncomeExpenseChart'
 import { RecentTransactions } from './RecentTransactions'
 import { StatCards } from './StatCards'
+import { TopExpenses } from './TopExpenses'
 
 const TREND_MONTHS = 6
 
@@ -93,13 +94,18 @@ export default function DashboardPage() {
             </Card>
           </div>
 
-          <Card title="Recent transactions">
-            {summary.data && accounts.data ? (
-              <RecentTransactions transactions={summary.data.recentTransactions} accounts={accounts.data} currency={summary.data.currency} />
-            ) : (
-              <Skeleton className="h-40 w-full" />
-            )}
-          </Card>
+          <div className="grid gap-6 lg:grid-cols-5">
+            <Card title="Recent transactions" className="lg:col-span-3">
+              {summary.data && accounts.data ? (
+                <RecentTransactions transactions={summary.data.recentTransactions} accounts={accounts.data} currency={summary.data.currency} />
+              ) : (
+                <Skeleton className="h-40 w-full" />
+              )}
+            </Card>
+            <Card title="Top expenses this month" className="lg:col-span-2">
+              <TopExpenses month={month} currency={currency ?? summary.data?.currency} />
+            </Card>
+          </div>
           {noAccounts && (
             <p className="text-center text-sm text-slate-500">
               You have no accounts yet, so there is nothing to show. Accounts are created on the Accounts page.

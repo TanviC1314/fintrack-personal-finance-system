@@ -45,6 +45,7 @@ describe('DashboardPage', () => {
         })
       }
       if (url.startsWith('/api/v1/dashboard/monthly')) return json({ currency: 'EUR', months: [] })
+      if (url.startsWith('/api/v1/transactions')) return json({ content: [], page: 0, size: 5, totalElements: 0, totalPages: 0 })
       return json({ currency: 'EUR', month: '2025-03', totalSpent: 0, categories: [] })
     })
 
@@ -59,11 +60,12 @@ describe('DashboardPage', () => {
   })
 
   it('explains a failure and offers a retry instead of showing an empty page', async () => {
-    fetchMock.mockImplementation(async (url: string) =>
-      url.startsWith('/api/v1/dashboard/summary')
-        ? json({ title: 'Internal server error', detail: 'An unexpected error occurred' }, 500)
-        : json([]),
-    )
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.startsWith('/api/v1/dashboard/summary'))
+        return json({ title: 'Internal server error', detail: 'An unexpected error occurred' }, 500)
+      if (url.startsWith('/api/v1/transactions')) return json({ content: [], page: 0, size: 5, totalElements: 0, totalPages: 0 })
+      return json([])
+    })
 
     renderDashboard()
 
