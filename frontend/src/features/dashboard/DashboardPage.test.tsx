@@ -44,7 +44,10 @@ describe('DashboardPage', () => {
           monthlyExpenses: 260, monthlySavings: 2740, recentTransactions: [],
         })
       }
-      if (url.startsWith('/api/v1/dashboard/monthly')) return json({ currency: 'EUR', months: [] })
+      if (url.startsWith('/api/v1/dashboard/monthly')) return json({ currency: 'EUR', months: [
+        { month: '2025-02', income: 2800, expenses: 300, savings: 2500 },
+        { month: '2025-03', income: 3000, expenses: 260, savings: 2740 },
+      ] })
       if (url.startsWith('/api/v1/transactions')) return json({ content: [], page: 0, size: 5, totalElements: 0, totalPages: 0 })
       return json({ currency: 'EUR', month: '2025-03', totalSpent: 0, categories: [] })
     })

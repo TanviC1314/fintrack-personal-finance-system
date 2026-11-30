@@ -11,7 +11,7 @@ import { currentMonth, formatMonth, shiftMonth } from '../../lib/format'
 import { CategoryChart } from './CategoryChart'
 import { IncomeExpenseChart } from './IncomeExpenseChart'
 import { RecentTransactions } from './RecentTransactions'
-import { StatCards } from './StatCards'
+import { type PreviousMonthFigures, StatCards } from './StatCards'
 import { TopExpenses } from './TopExpenses'
 
 const TREND_MONTHS = 6
@@ -28,6 +28,14 @@ export default function DashboardPage() {
   const currencies = [...new Set((accounts.data ?? []).map((a) => a.currency))]
   const isCurrent = month === currentMonth()
   const noAccounts = accounts.isSuccess && accounts.data.length === 0
+
+  // The monthly endpoint returns TREND_MONTHS consecutive months ending at `month`.
+  // The second-to-last entry is the previous month.
+  const trendMonths = trend.data?.months ?? []
+  const prevMonthData = trendMonths.length >= 2 ? trendMonths[trendMonths.length - 2] : undefined
+  const previousMonth: PreviousMonthFigures | undefined = prevMonthData
+    ? { income: prevMonthData.income, expenses: prevMonthData.expenses, savings: prevMonthData.savings }
+    : undefined
 
   return (
     <>
@@ -71,7 +79,7 @@ export default function DashboardPage() {
         </Card>
       ) : (
         <div className="space-y-6">
-          <StatCards summary={summary.data} />
+          <StatCards summary={summary.data} previousMonth={previousMonth} />
 
           <div className="grid gap-6 lg:grid-cols-5">
             <Card title="Income and expenses" className="lg:col-span-3">
