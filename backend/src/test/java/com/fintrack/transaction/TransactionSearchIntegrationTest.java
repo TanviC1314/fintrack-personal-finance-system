@@ -205,6 +205,33 @@ class TransactionSearchIntegrationTest {
         search(alice, "?size=100000").andExpect(jsonPath("$.size").value(100));
     }
 
+    // ---- uncategorized filter ----
+
+    @Test
+    void uncategorizedFilterReturnsOnlyTransactionsWithNoCategory() throws Exception {
+        UUID bare = api.createTransaction(alice, accountA, "EXPENSE", "5.00", null, "2025-03-01");
+
+        List<String> result = idsOf(search(alice, "?uncategorized=true"));
+        assertThat(result).containsExactly(bare.toString());
+        assertThat(result).doesNotContain(salary.toString(), grocery.toString(), bus.toString(), lunch.toString());
+    }
+
+    @Test
+    void uncategorizedFalseByDefaultSoAllTransactionsAreVisible() throws Exception {
+        // The fixture already has 4 categorised transactions; default listing returns all of them.
+        assertThat(idsOf(search(alice, "?uncategorized=false"))).hasSize(4);
+        assertThat(idsOf(search(alice, ""))).hasSize(4);
+    }
+
+    @Test
+    void uncategorizedFilterCombinesWithOtherFilters() throws Exception {
+        UUID uncatIncome = api.createTransaction(alice, accountA, "INCOME", "10.00", null, "2025-03-05");
+        api.createTransaction(alice, accountA, "EXPENSE", "5.00", null, "2025-03-06");
+
+        List<String> result = idsOf(search(alice, "?uncategorized=true&type=INCOME"));
+        assertThat(result).containsExactly(uncatIncome.toString());
+    }
+
     // ---- isolation ----
 
     @Test

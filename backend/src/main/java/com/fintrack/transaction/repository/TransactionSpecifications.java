@@ -26,6 +26,9 @@ public final class TransactionSpecifications {
         if (filter.categoryId() != null) {
             spec = spec.and((root, query, cb) -> cb.equal(root.get("categoryId"), filter.categoryId()));
         }
+        if (filter.uncategorized()) {
+            spec = spec.and((root, query, cb) -> cb.isNull(root.get("categoryId")));
+        }
         if (filter.from() != null) {
             spec = spec.and((root, query, cb) -> cb.greaterThanOrEqualTo(root.get("transactionDate"), filter.from()));
         }

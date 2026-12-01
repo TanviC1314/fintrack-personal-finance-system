@@ -1239,6 +1239,14 @@
           }
         }, {
           "in" : "query",
+          "name" : "uncategorized",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
+        }, {
+          "in" : "query",
           "name" : "from",
           "required" : false,
           "schema" : {
