@@ -69,3 +69,4 @@ Small follow-up features, one or two commits each.
 - [x] 2026-11-28 CSV export button on the transactions page (up to 1000 rows, respects current filters)
 - [x] 2026-11-29 Top expenses this month panel on the dashboard (top 5 expenses sorted by amount, alongside Recent transactions)
 - [x] 2026-11-30 Month-over-month delta on stat cards (% change vs previous month for Income, Expenses, Savings; colour-coded; 8 unit tests)
+- [x] 2026-12-01 "No category" filter on transactions (backend uncategorized=true param + 3 integration tests; frontend "No category" option in category dropdown)
