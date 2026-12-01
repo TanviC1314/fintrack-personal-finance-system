@@ -20,7 +20,7 @@ import { signFor, signedAmountClasses } from '../../lib/transactionDisplay'
 import { useRefreshMoneyData } from '../../lib/useRefreshMoneyData'
 import { TransactionTypeBadge } from '../dashboard/TransactionTypeBadge'
 import { EditTransactionModal } from './EditTransactionModal'
-import { TransactionFilters as FilterBar, type FilterValues } from './TransactionFilters'
+import { TransactionFilters as FilterBar, UNCATEGORIZED_VALUE, type FilterValues } from './TransactionFilters'
 
 const PAGE_SIZE = 20
 const DEFAULT_SORT = 'transactionDate,desc'
@@ -42,10 +42,12 @@ function readParams(params: URLSearchParams) {
 }
 
 function toApiFilters(filters: FilterValues, page: number, sort: string): TransactionFilters {
+  const isUncategorized = filters.categoryId === UNCATEGORIZED_VALUE
   return {
     accountId: filters.accountId || undefined,
     type: (filters.type || undefined) as TransactionType | undefined,
-    categoryId: filters.categoryId || undefined,
+    categoryId: isUncategorized ? undefined : filters.categoryId || undefined,
+    uncategorized: isUncategorized || undefined,
     from: filters.from || undefined,
     to: filters.to || undefined,
     includeReversed: filters.includeReversed || undefined,

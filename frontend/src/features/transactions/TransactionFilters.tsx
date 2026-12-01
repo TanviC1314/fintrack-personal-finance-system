@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import type { Account, Category } from '../../api/types'
 import { Button } from '../../components/ui/Button'
 
+/** Special sentinel in the categoryId select to mean "no category assigned". */
+export const UNCATEGORIZED_VALUE = 'UNCATEGORIZED'
+
 export interface FilterValues {
   accountId: string
   type: string
@@ -86,6 +89,7 @@ export function TransactionFilters({
         Category
         <select className={`${selectClasses} mt-1`} value={values.categoryId} onChange={(e) => onChange({ categoryId: e.target.value })}>
           <option value="">All categories</option>
+          <option value={UNCATEGORIZED_VALUE}>No category</option>
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}

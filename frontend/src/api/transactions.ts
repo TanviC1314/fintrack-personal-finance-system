@@ -5,6 +5,7 @@ export interface TransactionFilters {
   accountId?: string
   type?: TransactionType
   categoryId?: string
+  uncategorized?: boolean
   from?: string
   to?: string
   includeReversed?: boolean
