@@ -10,7 +10,7 @@ import { Button } from '../../components/ui/Button'
 import { SelectField, TextField } from '../../components/ui/Field'
 import { useToast } from '../../components/ui/Toast'
 import { formatMoney } from '../../lib/format'
-import { parseMoney } from '../../lib/money'
+import { MONEY_PATTERN, parseMoney } from '../../lib/money'
 import { useIdempotencyKey } from '../../lib/useIdempotencyKey'
 import { useRefreshMoneyData } from '../../lib/useRefreshMoneyData'
 import { latestAllowedDate, todayIso } from '../transactions/schemas'
@@ -41,9 +41,13 @@ export function TransferForm({ accounts }: { accounts: Account[] }) {
   })
 
   const sourceId = useWatch({ control, name: 'sourceAccountId' })
+  const watchedAmount = useWatch({ control, name: 'amount' })
   const source = accounts.find((a) => a.id === sourceId)
   // Money cannot be converted between currencies, so only same-currency accounts are offered as destinations.
   const destinations = accounts.filter((a) => a.id !== sourceId && a.currency === source?.currency)
+
+  const parsedAmount = MONEY_PATTERN.test(watchedAmount.trim()) ? parseMoney(watchedAmount) : NaN
+  const exceedsBalance = !isNaN(parsedAmount) && source !== undefined && parsedAmount > source.currentBalance
 
   const send = useMutation({
     mutationFn: (values: TransferFormValues) => {
@@ -118,7 +122,15 @@ export function TransferForm({ accounts }: { accounts: Account[] }) {
         </SelectField>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <TextField id="transfer-amount" label="Amount" inputMode="decimal" placeholder="0.00" error={errors.amount?.message} {...register('amount')} />
+        <TextField
+          id="transfer-amount"
+          label="Amount"
+          inputMode="decimal"
+          placeholder="0.00"
+          error={errors.amount?.message}
+          warning={exceedsBalance ? `Exceeds your available balance of ${formatMoney(source!.currentBalance, source!.currency)}` : undefined}
+          {...register('amount')}
+        />
         <TextField id="transfer-date" label="Date" type="date" max={latestAllowedDate()} error={errors.transferDate?.message} {...register('transferDate')} />
       </div>
       <TextField id="transfer-description" label="Description" placeholder="Optional" error={errors.description?.message} {...register('description')} />

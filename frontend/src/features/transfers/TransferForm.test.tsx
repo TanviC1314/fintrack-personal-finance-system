@@ -107,4 +107,32 @@ describe('TransferForm', () => {
 
     expect(await screen.findByText('Insufficient funds in the account')).toBeInTheDocument()
   })
+
+  it('warns immediately when the typed amount exceeds the source balance without submitting', async () => {
+    renderForm()
+
+    await userEvent.type(screen.getByLabelText('Amount'), '101')
+
+    expect(screen.getByText(/Exceeds your available balance of/)).toBeInTheDocument()
+    expect(posts(fetchMock)).toHaveLength(0)
+  })
+
+  it('does not warn when the amount is exactly equal to the source balance', async () => {
+    renderForm()
+
+    await userEvent.type(screen.getByLabelText('Amount'), '100')
+
+    expect(screen.queryByText(/Exceeds your available balance of/)).not.toBeInTheDocument()
+  })
+
+  it('clears the balance warning once the amount is reduced below the balance', async () => {
+    renderForm()
+
+    await userEvent.type(screen.getByLabelText('Amount'), '200')
+    expect(screen.getByText(/Exceeds your available balance of/)).toBeInTheDocument()
+
+    await userEvent.clear(screen.getByLabelText('Amount'))
+    await userEvent.type(screen.getByLabelText('Amount'), '50')
+    expect(screen.queryByText(/Exceeds your available balance of/)).not.toBeInTheDocument()
+  })
 })

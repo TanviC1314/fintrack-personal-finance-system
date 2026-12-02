@@ -3,19 +3,21 @@ import { forwardRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAt
 interface FieldProps {
   label: string
   error?: string
+  warning?: string
   hint?: string
   children: ReactNode
   htmlFor: string
 }
 
-export function Field({ label, error, hint, children, htmlFor }: FieldProps) {
+export function Field({ label, error, warning, hint, children, htmlFor }: FieldProps) {
   return (
     <div>
       <label htmlFor={htmlFor} className="mb-1 block text-sm font-medium text-slate-700">
         {label}
       </label>
       {children}
-      {hint && !error && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
+      {!error && warning && <p role="alert" className="mt-1 text-xs text-amber-600">{warning}</p>}
+      {!error && !warning && hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
       {error && (
         <p role="alert" className="mt-1 text-xs text-red-600">
           {error}
@@ -32,15 +34,16 @@ interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string
   id: string
   error?: string
+  warning?: string
   hint?: string
 }
 
 export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField(
-  { label, id, error, hint, className = '', ...rest },
+  { label, id, error, warning, hint, className = '', ...rest },
   ref,
 ) {
   return (
-    <Field label={label} htmlFor={id} error={error} hint={hint}>
+    <Field label={label} htmlFor={id} error={error} warning={warning} hint={hint}>
       <input
         ref={ref}
         id={id}
