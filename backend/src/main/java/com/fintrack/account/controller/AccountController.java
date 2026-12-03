@@ -1,6 +1,7 @@
 package com.fintrack.account.controller;
 
 import com.fintrack.account.dto.AccountResponse;
+import com.fintrack.account.dto.BalanceHistoryResponse;
 import com.fintrack.account.dto.CreateAccountRequest;
 import com.fintrack.account.dto.UpdateAccountRequest;
 import com.fintrack.account.entity.Account;
@@ -73,5 +74,19 @@ public class AccountController {
     public ResponseEntity<Void> archive(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable UUID id) {
         accountService.archive(caller.id(), id);
         return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Daily closing balances for the last {@code days} calendar days (1–90, default 30).
+     * Each point reflects the account's balance at the end of that day.
+     */
+    @Operation(summary = "Daily closing balance for the last N days (1–90, default 30)")
+    @GetMapping("/{id}/balance-history")
+    public BalanceHistoryResponse balanceHistory(
+            @AuthenticationPrincipal AuthenticatedUser caller,
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "30") int days) {
+        int clampedDays = Math.min(Math.max(days, 1), 90);
+        return accountService.balanceHistory(caller.id(), id, clampedDays);
     }
 }

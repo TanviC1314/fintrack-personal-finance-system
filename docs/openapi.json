@@ -63,6 +63,32 @@
         },
         "type" : "object"
       },
+      "BalanceHistoryPoint" : {
+        "properties" : {
+          "balance" : {
+            "type" : "number"
+          },
+          "date" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "BalanceHistoryResponse" : {
+        "properties" : {
+          "currency" : {
+            "type" : "string"
+          },
+          "points" : {
+            "items" : {
+              "$ref" : "#/components/schemas/BalanceHistoryPoint"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
       "BudgetResponse" : {
         "properties" : {
           "amount" : {
@@ -778,6 +804,43 @@
           }
         },
         "summary" : "Rename an account",
+        "tags" : [ "Accounts" ]
+      }
+    },
+    "/api/v1/accounts/{id}/balance-history" : {
+      "get" : {
+        "operationId" : "balanceHistory",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "days",
+          "required" : false,
+          "schema" : {
+            "default" : 30,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BalanceHistoryResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Daily closing balance for the last N days (1–90, default 30)",
         "tags" : [ "Accounts" ]
       }
     },

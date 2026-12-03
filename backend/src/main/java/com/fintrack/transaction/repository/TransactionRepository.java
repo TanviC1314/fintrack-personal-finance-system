@@ -105,4 +105,23 @@ public interface TransactionRepository
             where t.accountId = :accountId and t.reversedAt is null
             """)
     BigDecimal ledgerTotal(@Param("accountId") UUID accountId);
+
+    /**
+     * The net signed change per calendar day for one account, up to and including {@code to}, sorted
+     * ascending. Used to reconstruct the balance at any point in time starting from the opening balance.
+     */
+    @Query("""
+            select new com.fintrack.transaction.repository.DailyNetChange(
+                       t.transactionDate,
+                       sum(case when t.type in (
+                               com.fintrack.transaction.entity.TransactionType.INCOME,
+                               com.fintrack.transaction.entity.TransactionType.TRANSFER_IN)
+                           then t.amount else -t.amount end))
+            from Transaction t
+            where t.accountId = :accountId and t.reversedAt is null
+              and t.transactionDate <= :to
+            group by t.transactionDate
+            order by t.transactionDate asc
+            """)
+    List<DailyNetChange> dailyNetChanges(@Param("accountId") UUID accountId, @Param("to") LocalDate to);
 }
