@@ -71,3 +71,4 @@ Small follow-up features, one or two commits each.
 - [x] 2026-11-30 Month-over-month delta on stat cards (% change vs previous month for Income, Expenses, Savings; colour-coded; 8 unit tests)
 - [x] 2026-12-01 "No category" filter on transactions (backend uncategorized=true param + 3 integration tests; frontend "No category" option in category dropdown)
 - [x] 2026-12-02 Live balance warning on the transfer form: amber hint appears as soon as the entered amount exceeds the source balance, without requiring a submission (warning prop added to Field/TextField; 3 new tests)
+- [x] 2026-12-03 Balance history endpoint: GET /api/v1/accounts/{id}/balance-history returns one closing-balance point per day for the last N days (1–90, default 30); running balance computed from opening balance + aggregated daily net changes; reversed transactions excluded; 6 integration tests; openapi.json updated
