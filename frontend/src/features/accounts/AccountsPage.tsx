@@ -12,9 +12,20 @@ import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States'
 import { useToast } from '../../components/ui/Toast'
 import { formatMoney } from '../../lib/format'
 import { CreateAccountModal, RenameAccountModal } from './AccountModals'
+import { Sparkline } from './Sparkline'
 import { ACCOUNT_TYPES } from './schemas'
 
 const typeLabel = (type: Account['type']) => ACCOUNT_TYPES.find((t) => t.value === type)?.label ?? type
+
+function AccountSparkline({ accountId }: { accountId: string }) {
+  const history = useQuery({
+    queryKey: ['account-history', accountId],
+    queryFn: () => accountsApi.balanceHistory(accountId, 30),
+    staleTime: 5 * 60_000,
+  })
+  if (!history.data || history.data.points.length < 2) return null
+  return <Sparkline values={history.data.points.map((p) => p.balance)} />
+}
 
 function AccountRow({ account, onRename, onArchive }: { account: Account; onRename: () => void; onArchive: () => void }) {
   const archived = account.status === 'ARCHIVED'
@@ -31,6 +42,7 @@ function AccountRow({ account, onRename, onArchive }: { account: Account; onRena
         </p>
       </div>
       <div className="flex items-center gap-4">
+        {!archived && <AccountSparkline accountId={account.id} />}
         <p className={`text-lg font-semibold tabular-nums ${archived ? 'text-slate-400' : 'text-slate-900'}`}>
           {formatMoney(account.currentBalance, account.currency)}
         </p>

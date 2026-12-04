@@ -104,6 +104,16 @@ export interface Budget {
   exceeded: boolean
 }
 
+export interface BalanceHistoryPoint {
+  date: string
+  balance: number
+}
+
+export interface BalanceHistoryResponse {
+  currency: string
+  points: BalanceHistoryPoint[]
+}
+
 export interface AuditEntry {
   id: string
   entityType: 'ACCOUNT' | 'TRANSACTION' | 'TRANSFER'

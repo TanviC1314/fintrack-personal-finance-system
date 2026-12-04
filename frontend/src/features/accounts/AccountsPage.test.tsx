@@ -38,7 +38,10 @@ describe('AccountsPage', () => {
   })
 
   it('lists accounts with their balances and only lets an empty account be archived', async () => {
-    fetchMock.mockResolvedValue(json([current, empty]))
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes('/balance-history')) return json({ currency: 'EUR', points: [] })
+      return json([current, empty])
+    })
 
     renderPage()
 
@@ -56,8 +59,30 @@ describe('AccountsPage', () => {
     expect(screen.getByRole('button', { name: 'Create an account' })).toBeInTheDocument()
   })
 
+  it('renders a sparkline for active accounts when balance history is available', async () => {
+    const history = {
+      currency: 'EUR',
+      points: [
+        { date: '2026-11-01', balance: 100 },
+        { date: '2026-11-15', balance: 180 },
+        { date: '2026-12-01', balance: 250.5 },
+      ],
+    }
+    fetchMock.mockImplementation(async (url: string) =>
+      String(url).includes('/balance-history') ? json(history) : json([current]),
+    )
+
+    renderPage()
+
+    await screen.findByText('€250.50')
+    expect(document.querySelector('svg path')).not.toBeNull()
+  })
+
   it('validates the new-account form before calling the server', async () => {
-    fetchMock.mockResolvedValue(json([]))
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes('/balance-history')) return json({ currency: 'EUR', points: [] })
+      return json([])
+    })
     renderPage()
 
     await userEvent.click(await screen.findByRole('button', { name: 'New account' }))
@@ -74,9 +99,10 @@ describe('AccountsPage', () => {
   })
 
   it('sends the opening balance as a number and closes on success', async () => {
-    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) =>
-      init?.method === 'POST' ? json({ ...current, id: 'a3', name: 'Savings', currentBalance: 1200.5 }, 201) : json([]),
-    )
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (String(url).includes('/balance-history')) return json({ currency: 'EUR', points: [] })
+      return init?.method === 'POST' ? json({ ...current, id: 'a3', name: 'Savings', currentBalance: 1200.5 }, 201) : json([])
+    })
     renderPage()
 
     await userEvent.click(await screen.findByRole('button', { name: 'New account' }))
@@ -91,11 +117,12 @@ describe('AccountsPage', () => {
   })
 
   it('shows the server message on the name field when the name is already taken', async () => {
-    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) =>
-      init?.method === 'POST'
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (String(url).includes('/balance-history')) return json({ currency: 'EUR', points: [] })
+      return init?.method === 'POST'
         ? json({ title: 'Conflict', detail: "You already have an active account named 'Savings'" }, 409)
-        : json([]),
-    )
+        : json([])
+    })
     renderPage()
 
     await userEvent.click(await screen.findByRole('button', { name: 'New account' }))
