@@ -13,6 +13,7 @@ import { currentMonth, formatMonth, shiftMonth } from '../../lib/format'
 import { BudgetCard } from './BudgetCard'
 import { CreateBudgetModal, EditBudgetModal } from './BudgetModals'
 import { CategoriesModal } from './CategoriesModal'
+import { CopyBudgetsButton } from './CopyBudgetsButton'
 
 export default function BudgetsPage() {
   const [month, setMonth] = useState(currentMonth())
@@ -89,7 +90,12 @@ export default function BudgetsPage() {
             <EmptyState
               title="No budgets for this month"
               message="Set a limit for a category and watch how much of it you have used."
-              action={<Button onClick={() => setCreating(true)}>Create a budget</Button>}
+              action={
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <Button onClick={() => setCreating(true)}>Create a budget</Button>
+                  <CopyBudgetsButton month={month} />
+                </div>
+              }
             />
           )
         ) : (

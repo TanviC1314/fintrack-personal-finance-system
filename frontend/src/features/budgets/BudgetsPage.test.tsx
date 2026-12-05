@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from '../../components/ui/Toast'
+import { currentMonth, formatMonth, shiftMonth } from '../../lib/format'
 import BudgetsPage from './BudgetsPage'
 
 const budget = (overrides = {}) => ({
@@ -91,6 +92,39 @@ describe('BudgetsPage', () => {
     renderPage()
 
     expect(await screen.findByText('No budgets for this month')).toBeInTheDocument()
+  })
+
+  it("offers to copy last month's budgets into an empty month, then shows them", async () => {
+    let copied = false
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.startsWith('/api/v1/categories')) return json(categories)
+      if (url.startsWith('/api/v1/accounts')) return json([])
+      if (url === '/api/v1/budgets/copy' && init?.method === 'POST') {
+        copied = true
+        return json([budget()])
+      }
+      const month = new URL(url, 'http://localhost').searchParams.get('month')
+      return json(month !== currentMonth() || copied ? [budget()] : [])
+    })
+    renderPage()
+
+    const previous = formatMonth(shiftMonth(currentMonth(), -1))
+    await userEvent.click(await screen.findByRole('button', { name: `Copy from ${previous}` }))
+
+    expect(await screen.findByText('€150.50 of €200.00')).toBeInTheDocument()
+    expect(screen.getByText(`Copied 1 budget from ${previous}`)).toBeInTheDocument()
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')!
+    expect(JSON.parse(post[1].body)).toEqual({ month: currentMonth() })
+  })
+
+  it('does not offer to copy when last month had no budgets either', async () => {
+    budgets = []
+
+    renderPage()
+    await screen.findByText('No budgets for this month')
+
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => String(url).startsWith('/api/v1/budgets'))).toHaveLength(2))
+    expect(screen.queryByRole('button', { name: /^Copy from/ })).not.toBeInTheDocument()
   })
 
   it('creates a budget for the shown month with a numeric amount', async () => {
