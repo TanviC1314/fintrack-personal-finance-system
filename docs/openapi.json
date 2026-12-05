@@ -173,6 +173,15 @@
         },
         "type" : "object"
       },
+      "CopyBudgetsRequest" : {
+        "properties" : {
+          "month" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "month" ],
+        "type" : "object"
+      },
       "CreateAccountRequest" : {
         "properties" : {
           "currency" : {
@@ -1016,6 +1025,38 @@
           }
         },
         "summary" : "Create a budget for a category and month",
+        "tags" : [ "Budgets" ]
+      }
+    },
+    "/api/v1/budgets/copy" : {
+      "post" : {
+        "operationId" : "copyFromPreviousMonth",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CopyBudgetsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/BudgetResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Copy the previous month's budgets into a month, keeping any it already has",
         "tags" : [ "Budgets" ]
       }
     },

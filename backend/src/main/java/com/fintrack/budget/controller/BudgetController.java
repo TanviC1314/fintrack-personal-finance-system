@@ -1,6 +1,7 @@
 package com.fintrack.budget.controller;
 
 import com.fintrack.budget.dto.BudgetResponse;
+import com.fintrack.budget.dto.CopyBudgetsRequest;
 import com.fintrack.budget.dto.CreateBudgetRequest;
 import com.fintrack.budget.dto.UpdateBudgetRequest;
 import com.fintrack.budget.service.BudgetService;
@@ -41,6 +42,13 @@ public class BudgetController {
             @AuthenticationPrincipal AuthenticatedUser caller, @Valid @RequestBody CreateBudgetRequest request) {
         BudgetResponse created = budgetService.create(caller.id(), request);
         return ResponseEntity.created(URI.create("/api/v1/budgets/" + created.id())).body(created);
+    }
+
+    @Operation(summary = "Copy the previous month's budgets into a month, keeping any it already has")
+    @PostMapping("/copy")
+    public List<BudgetResponse> copyFromPreviousMonth(
+            @AuthenticationPrincipal AuthenticatedUser caller, @Valid @RequestBody CopyBudgetsRequest request) {
+        return budgetService.copyFromPreviousMonth(caller.id(), request.month());
     }
 
     /**

@@ -184,6 +184,77 @@ class BudgetApiIntegrationTest {
         listBudgets(alice, "?month=" + MARCH).andExpect(jsonPath("$[0].amount").value(100.00));
     }
 
+    private ResultActions copyBudgets(Session as, String month) throws Exception {
+        return mockMvc.perform(post("/api/v1/budgets/copy")
+                .header(HttpHeaders.AUTHORIZATION, as.authorization())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"month\":\"%s\"}".formatted(month)));
+    }
+
+    @Test
+    void copyingBringsLastMonthsLimitsForwardWithTheNewMonthsSpending() throws Exception {
+        createdBudget(alice, food, MARCH, "200.10");
+        createdBudget(alice, transport, MARCH, "50.00");
+        spend("Food", "150.00", "2025-03-05");
+        spend("Food", "20.00", "2025-04-02");
+
+        copyBudgets(alice, "2025-04")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].categoryName").value("Food"))
+                .andExpect(jsonPath("$[0].month").value("2025-04"))
+                .andExpect(jsonPath("$[0].amount").value(200.10))
+                .andExpect(jsonPath("$[0].spent").value(20.00))
+                .andExpect(jsonPath("$[1].categoryName").value("Transport"));
+
+        listBudgets(alice, "?month=2025-04").andExpect(jsonPath("$", hasSize(2)));
+        listBudgets(alice, "?month=" + MARCH).andExpect(jsonPath("$", hasSize(2)));
+    }
+
+    @Test
+    void copyingKeepsBudgetsTheMonthAlreadyHasAndCanBeRepeated() throws Exception {
+        createdBudget(alice, food, MARCH, "200.00");
+        createdBudget(alice, transport, MARCH, "50.00");
+        createdBudget(alice, food, "2025-04", "75.00");
+
+        copyBudgets(alice, "2025-04")
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].categoryName").value("Transport"));
+        copyBudgets(alice, "2025-04").andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
+
+        listBudgets(alice, "?month=2025-04")
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].amount").value(75.00));
+    }
+
+    @Test
+    void copyingNeverTouchesAnotherUsersBudgets() throws Exception {
+        createdBudget(alice, food, MARCH, "200.00");
+
+        copyBudgets(bob, "2025-04").andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
+
+        listBudgets(bob, "?month=2025-04").andExpect(jsonPath("$", hasSize(0)));
+        listBudgets(alice, "?month=2025-04").andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void copyingRequiresAuthentication() throws Exception {
+        mockMvc.perform(post("/api/v1/budgets/copy")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"month\":\"2025-04\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void copyingRejectsAMissingOrFarFutureMonth() throws Exception {
+        mockMvc.perform(post("/api/v1/budgets/copy")
+                        .header(HttpHeaders.AUTHORIZATION, alice.authorization())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+        copyBudgets(alice, "2999-01").andExpect(status().isBadRequest());
+    }
+
     @Test
     void aCategoryWithABudgetCannotBeDeleted() throws Exception {
         createdBudget(alice, food, MARCH, "100.00");

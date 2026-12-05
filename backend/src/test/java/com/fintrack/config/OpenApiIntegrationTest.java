@@ -74,7 +74,7 @@ class OpenApiIntegrationTest {
     void everyEndpointIsDocumentedWithASummaryAndATag() throws Exception {
         List<JsonNode> operations = operations(fetchSpec());
 
-        assertThat(operations).hasSize(27);
+        assertThat(operations).hasSize(28);
         for (JsonNode operation : operations) {
             String name = operation.get("_method").asText() + " " + operation.get("_path").asText();
             assertThat(operation.path("summary").asText()).as("summary of %s", name).isNotBlank();
@@ -90,7 +90,7 @@ class OpenApiIntegrationTest {
                 "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/accounts", "/api/v1/accounts/{id}",
                 "/api/v1/transactions", "/api/v1/transactions/{id}", "/api/v1/transfers",
                 "/api/v1/dashboard/summary", "/api/v1/dashboard/monthly", "/api/v1/dashboard/categories",
-                "/api/v1/budgets", "/api/v1/budgets/{id}", "/api/v1/categories", "/api/v1/audit-logs")) {
+                "/api/v1/budgets", "/api/v1/budgets/{id}", "/api/v1/budgets/copy", "/api/v1/categories", "/api/v1/audit-logs")) {
             assertThat(paths.has(path)).as("path %s is documented", path).isTrue();
         }
     }

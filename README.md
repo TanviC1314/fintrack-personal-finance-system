@@ -107,7 +107,7 @@ Errors use RFC 9457 problem details. Another user's resource returns `404`, neve
 | Transactions | `POST`, `GET /api/v1/transactions` (filter incl. `q` text search, sort, page); `GET`, `PUT`, `DELETE` (reverse) `/api/v1/transactions/{id}` |
 | Transfers | `POST /api/v1/transfers` (requires `Idempotency-Key`), `GET /api/v1/transfers` |
 | Categories | `POST`, `GET /api/v1/categories`; `PUT`, `DELETE /api/v1/categories/{id}` |
-| Budgets | `POST`, `GET /api/v1/budgets`; `PUT /api/v1/budgets/{id}` |
+| Budgets | `POST`, `GET /api/v1/budgets`; `PUT /api/v1/budgets/{id}`; `POST /api/v1/budgets/copy` (copy the previous month's limits) |
 | Dashboard | `GET /api/v1/dashboard/summary`, `/monthly`, `/categories` |
 | Audit log | `GET /api/v1/audit-logs` |
 

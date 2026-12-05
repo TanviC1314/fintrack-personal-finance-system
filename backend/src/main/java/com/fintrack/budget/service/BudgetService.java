@@ -18,7 +18,9 @@ import java.time.YearMonth;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,6 +63,36 @@ public class BudgetService {
             throw new BudgetAlreadyExistsException();
         }
         return withUtilisation(userId, List.of(budget)).get(0);
+    }
+
+    /**
+     * Gives {@code month} the same limits as the month before it, and returns the budgets that were added.
+     * A category and currency that already has a budget in {@code month} keeps it unchanged. All or nothing.
+     */
+    @Transactional
+    public List<BudgetResponse> copyFromPreviousMonth(UUID userId, YearMonth month) {
+        requireReasonableMonth(month);
+        Set<String> taken = budgetRepository
+                .findAllByUserIdAndMonthOrderByCategoryNameAscCurrencyAsc(userId, month.atDay(1)).stream()
+                .map(BudgetService::categoryAndCurrency)
+                .collect(Collectors.toSet());
+        List<Budget> copies = budgetRepository
+                .findAllByUserIdAndMonthOrderByCategoryNameAscCurrencyAsc(userId, month.minusMonths(1).atDay(1))
+                .stream()
+                .filter(b -> !taken.contains(categoryAndCurrency(b)))
+                .map(b -> new Budget(userId, b.getCategory(), b.getCurrency(), month.atDay(1), b.getAmount()))
+                .toList();
+        try {
+            copies = budgetRepository.saveAllAndFlush(copies);
+        } catch (DataIntegrityViolationException e) {
+            // A budget for one of these was created at the same moment; nothing is copied.
+            throw new BudgetAlreadyExistsException();
+        }
+        return withUtilisation(userId, copies);
+    }
+
+    private static String categoryAndCurrency(Budget budget) {
+        return budget.getCategory().getId() + "/" + budget.getCurrency();
     }
 
     @Transactional
