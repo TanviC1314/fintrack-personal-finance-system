@@ -169,7 +169,7 @@ npm run dev        # http://localhost:5173
 | Frontend lint, tests and build | `cd frontend && npm run lint && npm test && npm run build` | No |
 | Full-stack smoke test | `bash .github/scripts/smoke-test.sh http://localhost:3000` | Needs the stack running |
 
-On the last full run: **146 backend unit tests, 255 backend integration tests and 87 frontend tests passed**,
+On the last full run: **146 backend unit tests, 275 backend integration tests and 123 frontend tests passed**,
 and JaCoCo reported **about 98 % instruction coverage** of the backend (98.2–98.3 % across runs; unit and integration
 tests together; the report is in `backend/target/site/jacoco/index.html`). Coverage is a measure of what the tests execute, not of how
 good they are, so the tests that matter most are the behavioural ones:
