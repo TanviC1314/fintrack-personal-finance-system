@@ -16,11 +16,16 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
-function renderForm(onDone = vi.fn()) {
+const twoAccounts: Account[] = [
+  ...accounts,
+  { id: 'a2', name: 'Savings', type: 'SAVINGS', currency: 'EUR', openingBalance: 0, currentBalance: 500, status: 'ACTIVE', createdAt: '2025-01-01T00:00:00Z' },
+]
+
+function renderForm(onDone = vi.fn(), formAccounts: Account[] = accounts) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ToastProvider>
-        <TransactionForm accounts={accounts} categories={categories} onDone={onDone} onCancel={vi.fn()} />
+        <TransactionForm accounts={formAccounts} categories={categories} onDone={onDone} onCancel={vi.fn()} />
       </ToastProvider>
     </QueryClientProvider>,
   )
@@ -36,6 +41,7 @@ describe('TransactionForm', () => {
   const fetchMock = vi.fn()
 
   beforeEach(() => {
+    window.localStorage.clear()
     vi.stubGlobal('fetch', fetchMock)
     fetchMock.mockResolvedValue(json([]))
   })
@@ -59,6 +65,34 @@ describe('TransactionForm', () => {
 
     expect(await screen.findByText(message)).toBeInTheDocument()
     expect(postedBodies(fetchMock, '/transactions')).toHaveLength(0)
+  })
+
+  it('starts on the account used for the last transaction and ignores an unknown remembered account', async () => {
+    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) =>
+      init?.method === 'POST' ? json({ id: 't1' }, 201) : json([]),
+    )
+    const first = render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ToastProvider>
+          <TransactionForm accounts={twoAccounts} categories={categories} onDone={vi.fn()} onCancel={vi.fn()} />
+        </ToastProvider>
+      </QueryClientProvider>,
+    )
+    expect(screen.getByLabelText('Account')).toHaveValue('a1')
+    await userEvent.selectOptions(screen.getByLabelText('Account'), 'a2')
+    await userEvent.type(screen.getByLabelText('Amount'), '10')
+    await userEvent.click(screen.getByRole('button', { name: 'Add transaction' }))
+    await waitFor(() => expect(postedBodies(fetchMock, '/transactions')).toHaveLength(1))
+    first.unmount()
+
+    renderForm(vi.fn(), twoAccounts)
+    expect(screen.getByLabelText('Account')).toHaveValue('a2')
+  })
+
+  it('falls back to the first account when the remembered one is not available', () => {
+    window.localStorage.setItem('fintrack.lastAccountId', 'not-mine')
+    renderForm(vi.fn(), twoAccounts)
+    expect(screen.getByLabelText('Account')).toHaveValue('a1')
   })
 
   it('does not accept a date in the future', async () => {

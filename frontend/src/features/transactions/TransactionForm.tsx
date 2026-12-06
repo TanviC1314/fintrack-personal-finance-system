@@ -11,6 +11,7 @@ import { Button } from '../../components/ui/Button'
 import { SelectField, TextField } from '../../components/ui/Field'
 import { useToast } from '../../components/ui/Toast'
 import { formatMoney } from '../../lib/format'
+import { lastAccount } from '../../lib/lastAccount'
 import { parseMoney } from '../../lib/money'
 import { useRefreshMoneyData } from '../../lib/useRefreshMoneyData'
 import { NEW_CATEGORY, latestAllowedDate, todayIso, transactionSchema, type TransactionFormValues } from './schemas'
@@ -40,7 +41,7 @@ export function TransactionForm({ accounts, categories, transaction, onDone, onC
     resolver: zodResolver(transactionSchema),
     defaultValues: {
       type: transaction ? (transaction.type === 'INCOME' ? 'INCOME' : 'EXPENSE') : 'EXPENSE',
-      accountId: transaction?.accountId ?? accounts[0]?.id ?? '',
+      accountId: transaction?.accountId ?? lastAccount.pick(accounts),
       amount: transaction ? String(transaction.amount) : '',
       transactionDate: transaction?.transactionDate ?? todayIso(),
       categoryId: transaction?.categoryId ?? '',
@@ -79,7 +80,8 @@ export function TransactionForm({ accounts, categories, transaction, onDone, onC
         transactionDate: values.transactionDate,
       })
     },
-    onSuccess: async () => {
+    onSuccess: async (_saved, values) => {
+      if (!editing) lastAccount.set(values.accountId)
       await refresh()
       toast.success(editing ? 'Transaction updated' : 'Transaction added')
       onDone()
