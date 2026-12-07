@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Account, Category } from '../../api/types'
 import { Button } from '../../components/ui/Button'
+import { currentMonth, monthRange, shiftMonth } from '../../lib/format'
 
 /** Special sentinel in the categoryId select to mean "no category assigned". */
 export const UNCATEGORIZED_VALUE = 'UNCATEGORIZED'
@@ -64,6 +65,31 @@ export function TransactionFilters({
           onChange={(e) => setText(e.target.value)}
         />
       </label>
+      <div role="group" aria-label="Quick date ranges" className="flex flex-wrap gap-2 sm:col-span-2 md:col-span-3 xl:col-span-6">
+        {(
+          [
+            ['This month', 0],
+            ['Last month', -1],
+          ] as const
+        ).map(([label, delta]) => {
+          const range = monthRange(shiftMonth(currentMonth(), delta))
+          const active = values.from === range.from && values.to === range.to
+          return (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={active}
+              // Pressing an active range again removes it.
+              onClick={() => onChange(active ? { from: '', to: '' } : range)}
+              className={`rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset ${
+                active ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-600 ring-slate-300 hover:bg-slate-50'
+              }`}
+            >
+              {label}
+            </button>
+          )
+        })}
+      </div>
       <label className="text-xs font-medium text-slate-600">
         Account
         <select className={`${selectClasses} mt-1`} value={values.accountId} onChange={(e) => onChange({ accountId: e.target.value })}>

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { currentMonth, formatDate, formatMoney, formatMonth, formatMonthShort, plural, shiftMonth } from './format'
+import { currentMonth, formatDate, formatMoney, formatMonth, formatMonthShort, monthRange, plural, shiftMonth } from './format'
+
+describe('monthRange', () => {
+  it('covers the whole month, including short and leap months', () => {
+    expect(monthRange('2025-03')).toEqual({ from: '2025-03-01', to: '2025-03-31' })
+    expect(monthRange('2025-04')).toEqual({ from: '2025-04-01', to: '2025-04-30' })
+    expect(monthRange('2025-02')).toEqual({ from: '2025-02-01', to: '2025-02-28' })
+    expect(monthRange('2028-02')).toEqual({ from: '2028-02-01', to: '2028-02-29' })
+  })
+})
 
 describe('formatMoney', () => {
   it('shows two decimals and the currency symbol', () => {

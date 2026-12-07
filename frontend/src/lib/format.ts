@@ -36,6 +36,13 @@ export function shiftMonth(month: string, delta: number): string {
   return currentMonth(shifted)
 }
 
+/** The first and last day of a yyyy-MM month, as the yyyy-MM-dd values date inputs and the API take. */
+export function monthRange(month: string): { from: string; to: string } {
+  const [year, number] = month.split('-').map(Number)
+  const lastDay = new Date(year, number, 0).getDate() // day 0 of the next month
+  return { from: `${month}-01`, to: `${month}-${lastDay}` }
+}
+
 /** "transaction" becomes "transactions" and "entry" becomes "entries". */
 export function plural(noun: string): string {
   return /[^aeiou]y$/.test(noun) ? `${noun.slice(0, -1)}ies` : `${noun}s`

@@ -84,6 +84,30 @@ describe('TransactionsPage', () => {
     expect(url.searchParams.get('sort')).toBe('amount,asc')
   })
 
+  it('filters to a whole month with one click and removes it with a second', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2025, 2, 15))
+    try {
+      renderPage()
+      await screen.findByText('Lunch')
+      const lastParams = () => new URL(listCalls().at(-1)!, 'http://localhost').searchParams
+      const button = () => screen.getByRole('button', { name: 'Last month' })
+
+      await userEvent.click(button())
+      await waitFor(() => expect(lastParams().get('from')).toBe('2025-02-01'))
+      expect(lastParams().get('to')).toBe('2025-02-28')
+      expect(button()).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('button', { name: 'This month' })).toHaveAttribute('aria-pressed', 'false')
+
+      await userEvent.click(button())
+      await waitFor(() => expect(button()).toHaveAttribute('aria-pressed', 'false'))
+      expect(screen.getByLabelText('From')).toHaveValue('')
+      expect(screen.getByLabelText('To')).toHaveValue('')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('requests a new list when a filter changes and offers to clear it', async () => {
     renderPage()
     await screen.findByText('Lunch')
