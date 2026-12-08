@@ -32,7 +32,7 @@ summaries computed by the database.
 - **Dashboard.** Total balance, monthly income, expenses and savings, income-versus-expense trend and
   spending by category, all aggregated in SQL.
 - **Categories and budgets.** Monthly budgets per category with spent, remaining, percentage used and an
-  over-budget flag.
+  over-budget flag. The current month also shows how much can be spent per remaining day.
 - **Audit log.** An append-only record of important financial operations, enforced by a database trigger.
 - **Web app.** Responsive React interface with validated forms, loading, empty and error states, and notifications.
 

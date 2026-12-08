@@ -76,3 +76,4 @@ Small follow-up features, one or two commits each.
 - [x] 2026-12-05 Copy last month's budgets: POST /api/v1/budgets/copy keeps budgets the month already has, is all-or-nothing and scoped to the caller (5 integration tests, openapi.json updated); "Copy from <month>" button on an empty Budgets month (2 new tests)
 - [x] 2026-12-06 Remember last account: the add-transaction form starts on the account last used (id only, kept in the browser, used only if it is one of the user's own accounts; 4 unit tests + 2 form tests)
 - [x] 2026-12-07 "This month" and "Last month" quick date ranges on the transactions page (monthRange helper, 2 new tests)
+- [x] 2026-12-08 Daily spending allowance on the current month's budget cards (whole cents, rounded down; 6 new tests)
