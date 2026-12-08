@@ -86,6 +86,15 @@ describe('BudgetsPage', () => {
     expect(screen.queryByText('Over budget')).not.toBeInTheDocument()
   })
 
+  it('shows a daily allowance for a budget of the current month only', async () => {
+    budgets = [budget({ month: currentMonth() }), budget({ id: 'b2', categoryName: 'Travel' })]
+
+    renderPage()
+    await screen.findByText('Travel')
+
+    expect(screen.getAllByText(/a day for the \d+ days left|on the last day of the month/)).toHaveLength(1)
+  })
+
   it('guides the user when there are no budgets', async () => {
     budgets = []
 

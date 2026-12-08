@@ -1,6 +1,7 @@
 import { Pencil } from 'lucide-react'
 import type { Budget } from '../../api/types'
 import { Button } from '../../components/ui/Button'
+import { dailyAllowance } from '../../lib/dailyAllowance'
 import { formatMoney } from '../../lib/format'
 
 type BudgetState = 'ok' | 'warning' | 'over'
@@ -27,6 +28,7 @@ export function BudgetCard({ budget, onEdit }: { budget: Budget; onEdit: () => v
   const percent = budget.utilisationPercent
   const money = (value: number) => formatMoney(value, budget.currency)
   const state = budgetState(budget)
+  const allowance = dailyAllowance(budget.remaining, budget.month)
   return (
     <li className="py-4">
       <div className="flex items-start justify-between gap-3">
@@ -60,6 +62,13 @@ export function BudgetCard({ budget, onEdit }: { budget: Budget; onEdit: () => v
         {percent}% used ·{' '}
         {budget.exceeded ? `${money(Math.abs(budget.remaining))} over` : `${money(budget.remaining)} left`}
       </p>
+      {allowance && (
+        <p className="mt-0.5 text-xs text-slate-500">
+          {allowance.days === 1
+            ? `${money(allowance.perDay)} to spend on the last day of the month`
+            : `About ${money(allowance.perDay)} a day for the ${allowance.days} days left`}
+        </p>
+      )}
     </li>
   )
 }
