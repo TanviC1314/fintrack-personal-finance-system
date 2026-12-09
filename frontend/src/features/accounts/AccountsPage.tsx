@@ -67,6 +67,23 @@ function AccountRow({ account, onRename, onArchive }: { account: Account; onRena
   )
 }
 
+function AccountTotals({ accounts }: { accounts: Account[] }) {
+  const active = accounts.filter((a) => a.status === 'ACTIVE')
+  if (active.length === 0) return null
+  const byCurrency = new Map<string, number>()
+  for (const a of active) byCurrency.set(a.currency, (byCurrency.get(a.currency) ?? 0) + a.currentBalance)
+  return (
+    <div className="border-t border-slate-100 px-5 pb-4 pt-3 text-sm text-slate-500">
+      <span className="font-medium text-slate-700">Net total</span>
+      {Array.from(byCurrency).map(([currency, total]) => (
+        <span key={currency} className="ml-3 tabular-nums text-slate-900">
+          {formatMoney(total, currency)}
+        </span>
+      ))}
+    </div>
+  )
+}
+
 export default function AccountsPage() {
   const toast = useToast()
   const queryClient = useQueryClient()
@@ -131,11 +148,14 @@ export default function AccountsPage() {
             action={<Button onClick={() => setCreating(true)}>Create an account</Button>}
           />
         ) : (
-          <ul className="-my-4 divide-y divide-slate-100">
-            {accounts.data.map((account) => (
-              <AccountRow key={account.id} account={account} onRename={() => setRenaming(account)} onArchive={() => setArchiving(account)} />
-            ))}
-          </ul>
+          <>
+            <ul className="-my-4 divide-y divide-slate-100">
+              {accounts.data.map((account) => (
+                <AccountRow key={account.id} account={account} onRename={() => setRenaming(account)} onArchive={() => setArchiving(account)} />
+              ))}
+            </ul>
+            <AccountTotals accounts={accounts.data} />
+          </>
         )}
       </Card>
 

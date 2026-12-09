@@ -45,7 +45,7 @@ describe('AccountsPage', () => {
 
     renderPage()
 
-    expect(await screen.findByText('€250.50')).toBeInTheDocument()
+    expect(await screen.findAllByText('€250.50')).not.toHaveLength(0)
     expect(screen.getByRole('button', { name: 'Archive Current' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Archive Old wallet' })).toBeEnabled()
   })
@@ -74,7 +74,7 @@ describe('AccountsPage', () => {
 
     renderPage()
 
-    await screen.findByText('€250.50')
+    await screen.findAllByText('€250.50')
     expect(document.querySelector('svg path')).not.toBeNull()
   })
 
@@ -114,6 +114,46 @@ describe('AccountsPage', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')!
     expect(JSON.parse(post[1].body)).toEqual({ name: 'Savings', type: 'CURRENT', currency: 'EUR', openingBalance: 1200.5 })
+  })
+
+  it('shows a net total at the bottom of the list for single-currency active accounts', async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes('/balance-history')) return json({ currency: 'EUR', points: [] })
+      return json([current, empty])
+    })
+    renderPage()
+
+    // current (€250.50) + empty (€0) = €250.50
+    expect(await screen.findByText('Net total')).toBeInTheDocument()
+    const totals = screen.getAllByText('€250.50')
+    expect(totals.length).toBeGreaterThan(0)
+  })
+
+  it('does not show a net total when there are no active accounts', async () => {
+    const archived = { ...empty, status: 'ARCHIVED' }
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes('/balance-history')) return json({ currency: 'EUR', points: [] })
+      return json([archived])
+    })
+    renderPage()
+
+    await screen.findByText('Old wallet')
+    expect(screen.queryByText('Net total')).not.toBeInTheDocument()
+  })
+
+  it('shows a net total per currency when accounts use different currencies', async () => {
+    const eur = current
+    const gbp = { ...empty, id: 'a3', name: 'GBP account', currency: 'GBP', currentBalance: 100, openingBalance: 100 }
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes('/balance-history')) return json({ currency: 'EUR', points: [] })
+      return json([eur, gbp])
+    })
+    renderPage()
+
+    const label = await screen.findByText('Net total')
+    const footer = label.closest('div')!
+    expect(within(footer).getByText('€250.50')).toBeInTheDocument()
+    expect(within(footer).getByText('£100.00')).toBeInTheDocument()
   })
 
   it('shows the server message on the name field when the name is already taken', async () => {
