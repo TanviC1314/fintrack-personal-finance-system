@@ -2,6 +2,7 @@ import { ArrowLeftRight, Landmark, LayoutDashboard, LineChart, LogOut, Menu, Pig
 import { Suspense, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
+import { useNavShortcut } from '../../lib/useNavShortcut'
 import { Spinner } from '../ui/Spinner'
 
 interface NavItem {
@@ -70,6 +71,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
 export default function AppLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
+  useNavShortcut('n', '/transactions/new')
 
   return (
     <div className="min-h-screen lg:pl-64">
