@@ -72,6 +72,14 @@ export function StatCards({ summary, previousMonth }: { summary: DashboardSummar
 
   const money = (value: number) => formatMoney(value, summary.currency)
   const saved = summary.monthlySavings >= 0
+  const savingsRate =
+    summary.monthlyIncome > 0 && summary.monthlySavings >= 0
+      ? Math.round((summary.monthlySavings / summary.monthlyIncome) * 100)
+      : null
+  const savingsRateNode =
+    savingsRate !== null ? (
+      <span className="mt-1 block text-xs text-slate-500">{savingsRate}% of income saved</span>
+    ) : null
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <Stat label="Total balance" value={money(summary.totalBalance)} icon={Wallet} tone="bg-brand-50 text-brand-700" caption="Across your active accounts" />
@@ -97,7 +105,16 @@ export function StatCards({ summary, previousMonth }: { summary: DashboardSummar
         icon={PiggyBank}
         tone={saved ? 'bg-sky-50 text-sky-700' : 'bg-amber-50 text-amber-700'}
         caption={saved ? 'Income minus expenses' : 'You spent more than you earned'}
-        delta={previousMonth && <Delta current={summary.monthlySavings} previous={previousMonth.savings} />}
+        delta={
+          previousMonth || savingsRateNode
+            ? (
+              <>
+                {previousMonth && <Delta current={summary.monthlySavings} previous={previousMonth.savings} />}
+                {savingsRateNode}
+              </>
+            )
+            : undefined
+        }
       />
     </div>
   )

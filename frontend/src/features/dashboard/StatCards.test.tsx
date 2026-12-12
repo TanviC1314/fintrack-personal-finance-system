@@ -55,4 +55,20 @@ describe('StatCards', () => {
     const { container } = render(<StatCards summary={undefined} />)
     expect(container.querySelectorAll('[aria-label="Loading totals"] > div')).toHaveLength(4)
   })
+
+  it('shows savings rate as a percentage of income when income is positive', () => {
+    render(<StatCards summary={{ ...summary, monthlyIncome: 3000, monthlySavings: 1800 }} />)
+    expect(screen.getByText('60% of income saved')).toBeInTheDocument()
+  })
+
+  it('hides savings rate when income is zero', () => {
+    render(<StatCards summary={{ ...summary, monthlyIncome: 0, monthlyExpenses: 0, monthlySavings: 0 }} />)
+    expect(screen.queryByText(/of income saved/)).not.toBeInTheDocument()
+  })
+
+  it('hides savings rate when spending exceeds income', () => {
+    render(<StatCards summary={{ ...summary, monthlyIncome: 2000, monthlyExpenses: 2500, monthlySavings: -500 }} />)
+    expect(screen.queryByText(/of income saved/)).not.toBeInTheDocument()
+    expect(screen.getByText('You spent more than you earned')).toBeInTheDocument()
+  })
 })
