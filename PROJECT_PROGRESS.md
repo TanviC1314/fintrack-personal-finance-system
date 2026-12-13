@@ -80,3 +80,4 @@ Small follow-up features, one or two commits each.
 - [x] 2026-12-09 Net total balance on the accounts page: AccountTotals footer sums active balances grouped by currency so users see net worth at a glance (3 new tests)
 - [x] 2026-12-12 Savings rate on the savings stat card: "X% of income saved" shown when income is positive and savings are non-negative; hidden on overspend or zero income (3 new tests)
 - [x] 2026-12-12 Press N to open Add Transaction from any page: useNavShortcut hook navigates to /transactions/new unless an input, textarea or select is focused (6 unit tests)
+- [x] 2026-12-13 CSV export button on the transfers page, mirroring the transactions export (transfersToCsv helper, 5 new tests)
