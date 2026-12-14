@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ProfilePage from './ProfilePage'
 
@@ -56,5 +57,32 @@ describe('ProfilePage', () => {
     renderPage()
 
     expect(await screen.findByText('No activity yet')).toBeInTheDocument()
+  })
+
+  it('filters the activity log by entity type', async () => {
+    fetchMock.mockImplementation(async () =>
+      json({
+        content: [{ id: 'e1', entityType: 'TRANSACTION', entityId: 't1', action: 'CREATED', details: { type: 'EXPENSE', amount: 12.5 }, createdAt: '2025-03-05T10:00:00Z' }],
+        page: 0, size: 10, totalElements: 1, totalPages: 1,
+      }),
+    )
+    renderPage()
+    await screen.findByText('Recorded expense of €12.50')
+
+    await userEvent.selectOptions(screen.getByLabelText('Show'), 'TRANSACTION')
+
+    const lastUrl = String(fetchMock.mock.calls.at(-1)![0])
+    expect(new URL(lastUrl, 'http://x').searchParams.get('entityType')).toBe('TRANSACTION')
+  })
+
+  it('says so when a filtered type has no activity', async () => {
+    fetchMock.mockImplementation(async () => json({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 }))
+    renderPage()
+    await screen.findByText('No activity yet')
+
+    await userEvent.selectOptions(screen.getByLabelText('Show'), 'TRANSFER')
+
+    expect(await screen.findByText('No matching activity')).toBeInTheDocument()
+    expect(screen.getByText(/No transfers activity yet/)).toBeInTheDocument()
   })
 })

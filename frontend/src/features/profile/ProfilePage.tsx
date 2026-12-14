@@ -2,9 +2,11 @@ import { useQuery } from '@tanstack/react-query'
 import { LogOut } from 'lucide-react'
 import { useState } from 'react'
 import { auditApi } from '../../api/audit'
+import type { AuditEntry } from '../../api/types'
 import { useAuth } from '../../auth/AuthContext'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
+import { SelectField } from '../../components/ui/Field'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { Pagination } from '../../components/ui/Pagination'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States'
@@ -13,12 +15,20 @@ import { formatDate } from '../../lib/format'
 
 const PAGE_SIZE = 10
 
+const ENTITY_TYPES: AuditEntry['entityType'][] = ['ACCOUNT', 'TRANSACTION', 'TRANSFER']
+const entityTypeLabel: Record<AuditEntry['entityType'], string> = {
+  ACCOUNT: 'Accounts',
+  TRANSACTION: 'Transactions',
+  TRANSFER: 'Transfers',
+}
+
 export default function ProfilePage() {
   const { user, logout } = useAuth()
   const [page, setPage] = useState(0)
+  const [entityType, setEntityType] = useState<AuditEntry['entityType'] | ''>('')
   const activity = useQuery({
-    queryKey: ['audit', page],
-    queryFn: () => auditApi.list(page, PAGE_SIZE),
+    queryKey: ['audit', page, entityType],
+    queryFn: () => auditApi.list(page, PAGE_SIZE, entityType || undefined),
     placeholderData: (previous) => previous,
   })
 
@@ -51,9 +61,29 @@ export default function ProfilePage() {
         </Card>
 
         <section className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200 lg:col-span-3" aria-label="Recent activity">
-          <header className="border-b border-slate-100 px-5 py-3">
-            <h2 className="text-sm font-semibold text-slate-800">Recent activity</h2>
-            <p className="text-xs text-slate-500">An append-only log of the changes to your accounts and money.</p>
+          <header className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-100 px-5 py-3">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-800">Recent activity</h2>
+              <p className="text-xs text-slate-500">An append-only log of the changes to your accounts and money.</p>
+            </div>
+            <div className="w-40">
+              <SelectField
+                id="audit-entity-type"
+                label="Show"
+                value={entityType}
+                onChange={(event) => {
+                  setEntityType(event.target.value as AuditEntry['entityType'] | '')
+                  setPage(0)
+                }}
+              >
+                <option value="">Everything</option>
+                {ENTITY_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {entityTypeLabel[type]}
+                  </option>
+                ))}
+              </SelectField>
+            </div>
           </header>
           {activity.isPending ? (
             <div className="space-y-3 p-5">
@@ -64,7 +94,14 @@ export default function ProfilePage() {
           ) : activity.isError ? (
             <ErrorState error={activity.error} onRetry={() => activity.refetch()} />
           ) : activity.data.totalElements === 0 ? (
-            <EmptyState title="No activity yet" message="Changes to your accounts and transactions will be recorded here." />
+            <EmptyState
+              title={entityType ? 'No matching activity' : 'No activity yet'}
+              message={
+                entityType
+                  ? `No ${entityTypeLabel[entityType].toLowerCase()} activity yet. Try "Everything" to see other changes.`
+                  : 'Changes to your accounts and transactions will be recorded here.'
+              }
+            />
           ) : (
             <>
               <ul className="divide-y divide-slate-100">
