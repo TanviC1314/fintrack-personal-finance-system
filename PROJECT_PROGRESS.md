@@ -82,3 +82,4 @@ Small follow-up features, one or two commits each.
 - [x] 2026-12-12 Press N to open Add Transaction from any page: useNavShortcut hook navigates to /transactions/new unless an input, textarea or select is focused (6 unit tests)
 - [x] 2026-12-13 CSV export button on the transfers page, mirroring the transactions export (transfersToCsv helper, 5 new tests)
 - [x] 2026-12-14 "Show" filter on the Profile page's Recent activity log (Accounts/Transactions/Transfers), using the existing entityType parameter on GET /api/v1/audit-logs; 4 new tests
+- [x] 2026-12-15 "Budgets this month" card on the dashboard: total spent against total budgeted with a progress bar, over-budget count and a link to Budgets; totals summed in whole cents from the real budgets API and limited to the selected currency (13 new tests)
