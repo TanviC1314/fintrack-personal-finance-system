@@ -49,6 +49,10 @@ describe('DashboardPage', () => {
         { month: '2025-03', income: 3000, expenses: 260, savings: 2740 },
       ] })
       if (url.startsWith('/api/v1/transactions')) return json({ content: [], page: 0, size: 5, totalElements: 0, totalPages: 0 })
+      if (url.startsWith('/api/v1/budgets')) return json([
+        { id: 'b1', categoryId: 'c1', categoryName: 'Food', month: '2025-03', currency: 'EUR',
+          amount: 400, spent: 100, remaining: 300, utilisationPercent: 25, exceeded: false },
+      ])
       return json({ currency: 'EUR', month: '2025-03', totalSpent: 0, categories: [] })
     })
 
@@ -60,6 +64,7 @@ describe('DashboardPage', () => {
     expect(screen.getByText('€2,740.00')).toBeInTheDocument()
     expect(await screen.findByText('No transactions yet')).toBeInTheDocument()
     expect(await screen.findByText('No spending this month')).toBeInTheDocument()
+    expect(await screen.findByText('25% used · €300.00 left')).toBeInTheDocument()
   })
 
   it('explains a failure and offers a retry instead of showing an empty page', async () => {

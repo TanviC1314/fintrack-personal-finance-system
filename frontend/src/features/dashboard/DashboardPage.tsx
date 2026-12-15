@@ -8,6 +8,7 @@ import { Card } from '../../components/ui/Card'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { ErrorState, Skeleton } from '../../components/ui/States'
 import { currentMonth, formatMonth, shiftMonth } from '../../lib/format'
+import { BudgetSummary } from './BudgetSummary'
 import { CategoryChart } from './CategoryChart'
 import { IncomeExpenseChart } from './IncomeExpenseChart'
 import { RecentTransactions } from './RecentTransactions'
@@ -112,6 +113,12 @@ export default function DashboardPage() {
             </Card>
             <Card title="Top expenses this month" className="lg:col-span-2">
               <TopExpenses month={month} currency={currency ?? summary.data?.currency} />
+            </Card>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-5">
+            <Card title="Budgets this month" className="lg:col-span-2">
+              <BudgetSummary month={month} currency={currency ?? summary.data?.currency} />
             </Card>
           </div>
           {noAccounts && (
