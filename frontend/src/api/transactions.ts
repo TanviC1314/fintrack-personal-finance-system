@@ -1,5 +1,5 @@
 import { request } from './client'
-import type { Page, Transaction, TransactionType } from './types'
+import type { Page, Transaction, TransactionSummary, TransactionType } from './types'
 
 export interface TransactionFilters {
   accountId?: string
@@ -26,9 +26,14 @@ export interface CreateTransactionInput {
 
 export type UpdateTransactionInput = Omit<CreateTransactionInput, 'accountId' | 'type'>
 
+/** The summary covers everything a search matches, so paging and sorting do not apply to it. */
+export type TransactionSummaryFilters = Omit<TransactionFilters, 'page' | 'size' | 'sort'>
+
 export const transactionsApi = {
   list: (filters: TransactionFilters) =>
     request<Page<Transaction>>('/transactions', { query: { ...filters } }),
+  summary: (filters: TransactionSummaryFilters) =>
+    request<TransactionSummary>('/transactions/summary', { query: { ...filters } }),
   create: (body: CreateTransactionInput) => request<Transaction>('/transactions', { method: 'POST', body }),
   update: (id: string, body: UpdateTransactionInput) =>
     request<Transaction>(`/transactions/${id}`, { method: 'PUT', body }),

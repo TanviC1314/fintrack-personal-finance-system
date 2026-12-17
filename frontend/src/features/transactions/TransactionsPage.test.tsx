@@ -16,6 +16,11 @@ const rows = [
   { ...base, id: 't4', type: 'EXPENSE', amount: 9.99, description: 'Mistake', transactionDate: '2025-03-03', reversedAt: '2025-03-04T10:00:00Z' },
 ]
 
+const summary = {
+  count: 4,
+  totals: [{ currency: 'EUR', count: 4, moneyIn: 3000, moneyOut: 522.5, net: 2477.5 }],
+}
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
@@ -38,13 +43,16 @@ function renderPage(url = '/transactions') {
 
 describe('TransactionsPage', () => {
   const fetchMock = vi.fn()
-  const listCalls = () => fetchMock.mock.calls.map(([url]) => String(url)).filter((u) => u.startsWith('/api/v1/transactions'))
+  const urls = () => fetchMock.mock.calls.map(([url]) => String(url))
+  const listCalls = () => urls().filter((u) => u.startsWith('/api/v1/transactions?') || u === '/api/v1/transactions')
+  const summaryCalls = () => urls().filter((u) => u.startsWith('/api/v1/transactions/summary'))
 
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock)
     fetchMock.mockImplementation(async (url: string) => {
       if (url.startsWith('/api/v1/accounts')) return json([account])
       if (url.startsWith('/api/v1/categories')) return json([])
+      if (url.startsWith('/api/v1/transactions/summary')) return json(summary)
       return json(page(rows))
     })
   })
@@ -151,6 +159,7 @@ describe('TransactionsPage', () => {
     fetchMock.mockImplementation(async (url: string) => {
       if (url.startsWith('/api/v1/accounts')) return json([account])
       if (url.startsWith('/api/v1/categories')) return json([])
+      if (url.startsWith('/api/v1/transactions/summary')) return json(summary)
       return json(page(rows, { page: 1, totalElements: 45, totalPages: 3 }))
     })
     renderPage('/transactions?page=1')
@@ -163,9 +172,77 @@ describe('TransactionsPage', () => {
     expect(new URL(listCalls().at(-1)!, 'http://localhost').searchParams.get('page')).toBe('2')
   })
 
+  it('shows what the filtered transactions add up to, across every page', async () => {
+    renderPage()
+
+    const totals = await screen.findByTestId('transaction-totals')
+
+    expect(within(totals).getByText('€3,000.00')).toBeInTheDocument()
+    expect(within(totals).getByText('€522.50')).toBeInTheDocument()
+    expect(within(totals).getByText('€2,477.50')).toBeInTheDocument()
+  })
+
+  it('asks for the totals with the same filters as the list, without paging or sorting', async () => {
+    renderPage('/transactions?type=EXPENSE&from=2025-03-01&to=2025-03-31&page=2&sort=amount,asc')
+
+    await screen.findByText('Lunch')
+
+    const url = new URL(summaryCalls()[0], 'http://localhost')
+    expect(url.searchParams.get('type')).toBe('EXPENSE')
+    expect(url.searchParams.get('from')).toBe('2025-03-01')
+    expect(url.searchParams.get('to')).toBe('2025-03-31')
+    expect(url.searchParams.get('page')).toBeNull()
+    expect(url.searchParams.get('size')).toBeNull()
+    expect(url.searchParams.get('sort')).toBeNull()
+  })
+
+  it('keeps each currency apart instead of adding them together', async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.startsWith('/api/v1/accounts')) return json([account])
+      if (url.startsWith('/api/v1/categories')) return json([])
+      if (url.startsWith('/api/v1/transactions/summary')) {
+        return json({
+          count: 5,
+          totals: [
+            { currency: 'EUR', count: 4, moneyIn: 3000, moneyOut: 522.5, net: 2477.5 },
+            { currency: 'GBP', count: 1, moneyIn: 0, moneyOut: 40, net: -40 },
+          ],
+        })
+      }
+      return json(page(rows))
+    })
+
+    renderPage()
+    const totals = await screen.findByTestId('transaction-totals')
+
+    expect(within(totals).getByText('EUR')).toBeInTheDocument()
+    expect(within(totals).getByText('GBP')).toBeInTheDocument()
+    expect(within(totals).getByText('-£40.00')).toBeInTheDocument()
+  })
+
+  it('shows no totals bar when nothing matches', async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.startsWith('/api/v1/accounts')) return json([account])
+      if (url.startsWith('/api/v1/categories')) return json([])
+      if (url.startsWith('/api/v1/transactions/summary')) return json({ count: 0, totals: [] })
+      return json(page(rows))
+    })
+
+    renderPage()
+
+    await screen.findByText('Lunch')
+    expect(screen.queryByTestId('transaction-totals')).not.toBeInTheDocument()
+  })
+
   it('distinguishes "nothing yet" from "nothing matches the filters"', async () => {
     fetchMock.mockImplementation(async (url: string) =>
-      url.startsWith('/api/v1/accounts') ? json([account]) : url.startsWith('/api/v1/categories') ? json([]) : json(page([])),
+      url.startsWith('/api/v1/accounts')
+        ? json([account])
+        : url.startsWith('/api/v1/categories')
+          ? json([])
+          : url.startsWith('/api/v1/transactions/summary')
+            ? json({ count: 0, totals: [] })
+            : json(page([])),
     )
 
     const first = renderPage('/transactions')

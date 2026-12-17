@@ -63,6 +63,18 @@ export interface CategorySpendingReport {
   categories: { categoryId: string | null; categoryName: string; amount: number; percentage: number }[]
 }
 
+/** Totals for every transaction a search matches, kept apart by the account's currency. */
+export interface TransactionSummary {
+  count: number
+  totals: {
+    currency: string
+    count: number
+    moneyIn: number
+    moneyOut: number
+    net: number
+  }[]
+}
+
 export interface Page<T> {
   content: T[]
   /** Zero-based page number. */

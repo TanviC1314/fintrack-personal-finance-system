@@ -5,7 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { accountsApi } from '../../api/accounts'
 import { categoriesApi } from '../../api/categories'
 import { describeError } from '../../api/client'
-import { transactionsApi, type TransactionFilters } from '../../api/transactions'
+import { transactionsApi, type TransactionFilters, type TransactionSummaryFilters } from '../../api/transactions'
 import type { Transaction, TransactionType } from '../../api/types'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
@@ -21,6 +21,7 @@ import { useRefreshMoneyData } from '../../lib/useRefreshMoneyData'
 import { TransactionTypeBadge } from '../dashboard/TransactionTypeBadge'
 import { EditTransactionModal } from './EditTransactionModal'
 import { TransactionFilters as FilterBar, UNCATEGORIZED_VALUE, type FilterValues } from './TransactionFilters'
+import { TransactionTotals } from './TransactionTotals'
 
 const PAGE_SIZE = 20
 const DEFAULT_SORT = 'transactionDate,desc'
@@ -41,7 +42,8 @@ function readParams(params: URLSearchParams) {
   return { filters, page, sort }
 }
 
-function toApiFilters(filters: FilterValues, page: number, sort: string): TransactionFilters {
+/** The filter parameters on their own, as both the list and the totals take them. */
+function toFilterParams(filters: FilterValues): TransactionSummaryFilters {
   const isUncategorized = filters.categoryId === UNCATEGORIZED_VALUE
   return {
     accountId: filters.accountId || undefined,
@@ -52,10 +54,11 @@ function toApiFilters(filters: FilterValues, page: number, sort: string): Transa
     to: filters.to || undefined,
     includeReversed: filters.includeReversed || undefined,
     q: filters.q.trim() || undefined,
-    page,
-    size: PAGE_SIZE,
-    sort,
   }
+}
+
+function toApiFilters(filters: FilterValues, page: number, sort: string): TransactionFilters {
+  return { ...toFilterParams(filters), page, size: PAGE_SIZE, sort }
 }
 
 function SortHeader({ label, field, sort, onSort, align = 'left' }: {
@@ -92,6 +95,12 @@ export default function TransactionsPage() {
   const transactions = useQuery({
     queryKey: ['transactions', apiFilters],
     queryFn: () => transactionsApi.list(apiFilters),
+    placeholderData: (previous) => previous,
+  })
+  const summaryFilters = toFilterParams(filters)
+  const summary = useQuery({
+    queryKey: ['transactions', 'summary', summaryFilters],
+    queryFn: () => transactionsApi.summary(summaryFilters),
     placeholderData: (previous) => previous,
   })
   const accounts = useQuery({ queryKey: ['accounts', { includeArchived: true }], queryFn: () => accountsApi.list(true) })
@@ -198,6 +207,7 @@ export default function TransactionsPage() {
           ) : (
             data && (
               <>
+                {summary.data && <TransactionTotals summary={summary.data} />}
                 <div className="overflow-x-auto">
                   <table className="min-w-full text-sm">
                     <thead className="bg-slate-50 text-xs text-slate-500">
