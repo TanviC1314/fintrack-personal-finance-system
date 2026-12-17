@@ -281,6 +281,27 @@
         "required" : [ "amount", "destinationAccountId", "sourceAccountId" ],
         "type" : "object"
       },
+      "CurrencyTotals" : {
+        "properties" : {
+          "count" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "moneyIn" : {
+            "type" : "number"
+          },
+          "moneyOut" : {
+            "type" : "number"
+          },
+          "net" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
       "DashboardSummary" : {
         "properties" : {
           "currency" : {
@@ -557,6 +578,21 @@
           "updatedAt" : {
             "format" : "date-time",
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TransactionSummaryResponse" : {
+        "properties" : {
+          "count" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totals" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CurrencyTotals"
+            },
+            "type" : "array"
           }
         },
         "type" : "object"
@@ -1282,7 +1318,7 @@
     },
     "/api/v1/dashboard/summary" : {
       "get" : {
-        "operationId" : "summary",
+        "operationId" : "summary_1",
         "parameters" : [ {
           "in" : "query",
           "name" : "month",
@@ -1428,6 +1464,89 @@
           }
         },
         "summary" : "Record an income or an expense",
+        "tags" : [ "Transactions" ]
+      }
+    },
+    "/api/v1/transactions/summary" : {
+      "get" : {
+        "operationId" : "summary",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "accountId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "type",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "INCOME", "EXPENSE", "TRANSFER_IN", "TRANSFER_OUT" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "categoryId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "uncategorized",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "includeReversed",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
+        }, {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransactionSummaryResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Totals (money in, money out, net) for the transactions a search matches",
         "tags" : [ "Transactions" ]
       }
     },

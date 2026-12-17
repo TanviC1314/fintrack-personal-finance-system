@@ -23,6 +23,7 @@ import com.fintrack.transaction.entity.Transaction;
 import com.fintrack.transaction.entity.TransactionType;
 import com.fintrack.transaction.exception.TransactionNotEditableException;
 import com.fintrack.transaction.repository.TransactionRepository;
+import com.fintrack.transaction.repository.TransactionSummaryQuery;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -51,6 +52,8 @@ class TransactionServiceTest {
     @Mock
     private TransactionRepository transactionRepository;
     @Mock
+    private TransactionSummaryQuery summaryQuery;
+    @Mock
     private AccountService accountService;
     @Mock
     private CategoryService categoryService;
@@ -62,8 +65,8 @@ class TransactionServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new TransactionService(transactionRepository, accountService, categoryService, auditService,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new TransactionService(transactionRepository, summaryQuery, accountService, categoryService,
+                auditService, Clock.fixed(NOW, ZoneOffset.UTC));
         account = new Account(userId, "Main", AccountType.CURRENT, "EUR", new BigDecimal("100.00"));
         ReflectionTestUtils.setField(account, "id", accountId);
     }

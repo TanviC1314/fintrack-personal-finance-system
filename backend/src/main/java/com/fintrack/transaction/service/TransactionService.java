@@ -13,12 +13,15 @@ import com.fintrack.common.exception.ResourceNotFoundException;
 import com.fintrack.common.validation.DateRules;
 import com.fintrack.transaction.dto.CreateTransactionRequest;
 import com.fintrack.transaction.dto.TransactionFilter;
+import com.fintrack.transaction.dto.TransactionSummaryResponse;
 import com.fintrack.transaction.dto.UpdateTransactionRequest;
 import com.fintrack.transaction.entity.Transaction;
 import com.fintrack.transaction.entity.TransactionType;
 import com.fintrack.transaction.exception.TransactionNotEditableException;
+import com.fintrack.transaction.repository.CurrencyTypeTotal;
 import com.fintrack.transaction.repository.TransactionRepository;
 import com.fintrack.transaction.repository.TransactionSpecifications;
+import com.fintrack.transaction.repository.TransactionSummaryQuery;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -26,6 +29,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -45,14 +49,17 @@ public class TransactionService {
     private static final List<String> SORTABLE_PROPERTIES = List.of("transactionDate", "amount", "createdAt");
 
     private final TransactionRepository transactionRepository;
+    private final TransactionSummaryQuery summaryQuery;
     private final AccountService accountService;
     private final CategoryService categoryService;
     private final AuditService auditService;
     private final Clock clock;
 
-    public TransactionService(TransactionRepository transactionRepository, AccountService accountService,
-                              CategoryService categoryService, AuditService auditService, Clock clock) {
+    public TransactionService(TransactionRepository transactionRepository, TransactionSummaryQuery summaryQuery,
+                              AccountService accountService, CategoryService categoryService,
+                              AuditService auditService, Clock clock) {
         this.transactionRepository = transactionRepository;
+        this.summaryQuery = summaryQuery;
         this.accountService = accountService;
         this.categoryService = categoryService;
         this.auditService = auditService;
@@ -92,11 +99,51 @@ public class TransactionService {
      */
     @Transactional(readOnly = true)
     public Page<Transaction> search(UUID userId, TransactionFilter filter, Pageable pageable) {
+        requireValidDateRange(filter);
+        Pageable sorted = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sortFor(pageable.getSort()));
+        return transactionRepository.findAll(TransactionSpecifications.matching(userId, filter), sorted);
+    }
+
+    /**
+     * Totals for every transaction the same filters select, not only the page being shown. Amounts are kept
+     * apart by the account's currency, because money in different currencies cannot be added together, and
+     * every sum is exact: the database adds the {@code numeric} amounts and nothing is rounded.
+     */
+    @Transactional(readOnly = true)
+    public TransactionSummaryResponse summarise(UUID userId, TransactionFilter filter) {
+        requireValidDateRange(filter);
+
+        // currency -> [count], and currency -> [money in, money out]; a sorted map keeps the order stable.
+        Map<String, long[]> counts = new TreeMap<>();
+        Map<String, BigDecimal[]> sums = new TreeMap<>();
+        for (CurrencyTypeTotal row : summaryQuery.totals(userId, filter)) {
+            counts.computeIfAbsent(row.currency(), currency -> new long[1])[0] += row.count();
+            BigDecimal[] inOut = sums.computeIfAbsent(row.currency(),
+                    currency -> new BigDecimal[] {BigDecimal.ZERO, BigDecimal.ZERO});
+            int slot = row.type().isCredit() ? 0 : 1;
+            inOut[slot] = inOut[slot].add(row.total());
+        }
+
+        List<TransactionSummaryResponse.CurrencyTotals> totals = counts.entrySet().stream()
+                .map(entry -> {
+                    BigDecimal[] inOut = sums.get(entry.getKey());
+                    return new TransactionSummaryResponse.CurrencyTotals(entry.getKey(), entry.getValue()[0],
+                            money(inOut[0]), money(inOut[1]), money(inOut[0].subtract(inOut[1])));
+                })
+                .toList();
+        long matched = totals.stream().mapToLong(TransactionSummaryResponse.CurrencyTotals::count).sum();
+        return new TransactionSummaryResponse(matched, totals);
+    }
+
+    private void requireValidDateRange(TransactionFilter filter) {
         if (filter.from() != null && filter.to() != null && filter.from().isAfter(filter.to())) {
             throw new InvalidRequestException("'from' must not be after 'to'");
         }
-        Pageable sorted = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sortFor(pageable.getSort()));
-        return transactionRepository.findAll(TransactionSpecifications.matching(userId, filter), sorted);
+    }
+
+    /** Sums of two-decimal amounts are already exact; this only fixes the scale for the JSON. */
+    private static BigDecimal money(BigDecimal amount) {
+        return amount.setScale(2, RoundingMode.UNNECESSARY);
     }
 
     private static Sort sortFor(Sort requested) {

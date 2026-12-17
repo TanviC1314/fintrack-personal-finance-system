@@ -5,6 +5,7 @@ import com.fintrack.security.AuthenticatedUser;
 import com.fintrack.transaction.dto.CreateTransactionRequest;
 import com.fintrack.transaction.dto.TransactionFilter;
 import com.fintrack.transaction.dto.TransactionResponse;
+import com.fintrack.transaction.dto.TransactionSummaryResponse;
 import com.fintrack.transaction.dto.UpdateTransactionRequest;
 import com.fintrack.transaction.entity.Transaction;
 import com.fintrack.transaction.entity.TransactionType;
@@ -71,6 +72,27 @@ public class TransactionController {
         TransactionFilter filter = new TransactionFilter(accountId, type, categoryId, uncategorized, from, to, includeReversed, q);
         return PageResponse.from(transactionService.search(caller.id(), filter, pageable)
                 .map(TransactionResponse::from));
+    }
+
+    /**
+     * Totals for every transaction the same filters select, not only the page being listed. Takes the same
+     * filter parameters as the list endpoint; paging and sorting do not apply. Totals are grouped by the
+     * account's currency, since amounts in different currencies cannot be added together.
+     */
+    @Operation(summary = "Totals (money in, money out, net) for the transactions a search matches")
+    @GetMapping("/summary")
+    public TransactionSummaryResponse summary(
+            @AuthenticationPrincipal AuthenticatedUser caller,
+            @RequestParam(required = false) UUID accountId,
+            @RequestParam(required = false) TransactionType type,
+            @RequestParam(required = false) UUID categoryId,
+            @RequestParam(defaultValue = "false") boolean uncategorized,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(defaultValue = "false") boolean includeReversed,
+            @RequestParam(name = "q", required = false) String q) {
+        TransactionFilter filter = new TransactionFilter(accountId, type, categoryId, uncategorized, from, to, includeReversed, q);
+        return transactionService.summarise(caller.id(), filter);
     }
 
     @Operation(summary = "Get one transaction")
