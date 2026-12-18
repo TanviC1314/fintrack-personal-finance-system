@@ -1418,6 +1418,20 @@
           }
         }, {
           "in" : "query",
+          "name" : "minAmount",
+          "required" : false,
+          "schema" : {
+            "type" : "number"
+          }
+        }, {
+          "in" : "query",
+          "name" : "maxAmount",
+          "required" : false,
+          "schema" : {
+            "type" : "number"
+          }
+        }, {
+          "in" : "query",
           "name" : "pageable",
           "required" : true,
           "schema" : {
@@ -1532,6 +1546,20 @@
           "required" : false,
           "schema" : {
             "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "minAmount",
+          "required" : false,
+          "schema" : {
+            "type" : "number"
+          }
+        }, {
+          "in" : "query",
+          "name" : "maxAmount",
+          "required" : false,
+          "schema" : {
+            "type" : "number"
           }
         } ],
         "responses" : {

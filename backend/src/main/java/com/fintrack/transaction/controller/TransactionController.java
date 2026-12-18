@@ -13,6 +13,7 @@ import com.fintrack.transaction.service.TransactionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -52,9 +53,9 @@ public class TransactionController {
 
     /**
      * Lists the caller's transactions. Optional filters: accountId, type, categoryId,
-     * uncategorized (true = no category), from/to (inclusive dates, ISO format), includeReversed and q (text in
-     * the description). Paging: page (from 0), size (max 100) and sort, e.g. sort=amount,desc. Default order is
-     * newest transaction date first.
+     * uncategorized (true = no category), from/to (inclusive dates, ISO format), includeReversed, q (text in
+     * the description) and minAmount/maxAmount (inclusive bounds on the amount). Paging: page (from 0),
+     * size (max 100) and sort, e.g. sort=amount,desc. Default order is newest transaction date first.
      */
     @Operation(summary = "Search transactions with filters, sorting and paging")
     @GetMapping
@@ -68,8 +69,11 @@ public class TransactionController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(defaultValue = "false") boolean includeReversed,
             @RequestParam(name = "q", required = false) String q,
+            @RequestParam(required = false) BigDecimal minAmount,
+            @RequestParam(required = false) BigDecimal maxAmount,
             Pageable pageable) {
-        TransactionFilter filter = new TransactionFilter(accountId, type, categoryId, uncategorized, from, to, includeReversed, q);
+        TransactionFilter filter = new TransactionFilter(
+                accountId, type, categoryId, uncategorized, from, to, includeReversed, q, minAmount, maxAmount);
         return PageResponse.from(transactionService.search(caller.id(), filter, pageable)
                 .map(TransactionResponse::from));
     }
@@ -90,8 +94,11 @@ public class TransactionController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(defaultValue = "false") boolean includeReversed,
-            @RequestParam(name = "q", required = false) String q) {
-        TransactionFilter filter = new TransactionFilter(accountId, type, categoryId, uncategorized, from, to, includeReversed, q);
+            @RequestParam(name = "q", required = false) String q,
+            @RequestParam(required = false) BigDecimal minAmount,
+            @RequestParam(required = false) BigDecimal maxAmount) {
+        TransactionFilter filter = new TransactionFilter(
+                accountId, type, categoryId, uncategorized, from, to, includeReversed, q, minAmount, maxAmount);
         return transactionService.summarise(caller.id(), filter);
     }
 

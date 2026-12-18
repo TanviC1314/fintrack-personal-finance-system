@@ -35,6 +35,12 @@ public final class TransactionSpecifications {
         if (filter.to() != null) {
             spec = spec.and((root, query, cb) -> cb.lessThanOrEqualTo(root.get("transactionDate"), filter.to()));
         }
+        if (filter.minAmount() != null) {
+            spec = spec.and((root, query, cb) -> cb.greaterThanOrEqualTo(root.get("amount"), filter.minAmount()));
+        }
+        if (filter.maxAmount() != null) {
+            spec = spec.and((root, query, cb) -> cb.lessThanOrEqualTo(root.get("amount"), filter.maxAmount()));
+        }
         if (filter.text() != null && !filter.text().isBlank()) {
             String text = filter.text().trim();
             if (text.length() > MAX_TEXT_LENGTH) {

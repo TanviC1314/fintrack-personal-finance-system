@@ -84,6 +84,17 @@ class TransactionSummaryIntegrationTest {
     }
 
     @Test
+    void totalsHonourTheAmountBounds() throws Exception {
+        // 20.00 and 30.00 are in range; 50.00 and the 1000.00 income are not.
+        summary(alice, "?minAmount=20&maxAmount=30")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.count").value(2))
+                .andExpect(jsonPath("$.totals[0].moneyIn").value(0))
+                .andExpect(jsonPath("$.totals[0].moneyOut").value(50.00))
+                .andExpect(jsonPath("$.totals[0].net").value(-50.00));
+    }
+
+    @Test
     void totalsFollowTheSameFiltersAsTheList() throws Exception {
         summary(alice, "?accountId=" + accountA + "&type=EXPENSE")
                 .andExpect(status().isOk())

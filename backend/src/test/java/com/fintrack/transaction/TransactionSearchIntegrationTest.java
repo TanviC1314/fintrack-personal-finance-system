@@ -232,6 +232,61 @@ class TransactionSearchIntegrationTest {
         assertThat(result).containsExactly(uncatIncome.toString());
     }
 
+    // ---- amount filter ----
+
+    @Test
+    void filterByMinimumAmountKeepsTheBoundItself() throws Exception {
+        assertThat(idsOf(search(alice, "?minAmount=30"))).containsExactlyElementsOf(ids(lunch, grocery, salary));
+    }
+
+    @Test
+    void filterByMaximumAmountKeepsTheBoundItself() throws Exception {
+        assertThat(idsOf(search(alice, "?maxAmount=30"))).containsExactlyElementsOf(ids(lunch, bus));
+    }
+
+    @Test
+    void amountRangeIsInclusiveAtBothEnds() throws Exception {
+        assertThat(idsOf(search(alice, "?minAmount=20&maxAmount=50")))
+                .containsExactlyElementsOf(ids(lunch, bus, grocery));
+    }
+
+    @Test
+    void amountBoundsCompareExactDecimalsNotRoundedValues() throws Exception {
+        UUID justUnder = api.createTransaction(alice, accountA, "EXPENSE", "19.99", "Food", "2025-03-01");
+        UUID justOver = api.createTransaction(alice, accountA, "EXPENSE", "20.01", "Food", "2025-03-02");
+
+        List<String> onTwenty = idsOf(search(alice, "?minAmount=20.00&maxAmount=20.00"));
+        assertThat(onTwenty).containsExactly(bus.toString());
+        assertThat(onTwenty).doesNotContain(justUnder.toString(), justOver.toString());
+        assertThat(idsOf(search(alice, "?minAmount=19.99&maxAmount=20.01")))
+                .containsExactlyElementsOf(ids(justOver, justUnder, bus));
+    }
+
+    @Test
+    void amountFilterCombinesWithOtherFilters() throws Exception {
+        assertThat(idsOf(search(alice, "?minAmount=25&type=EXPENSE"))).containsExactlyElementsOf(ids(lunch, grocery));
+        assertThat(idsOf(search(alice, "?minAmount=100&type=EXPENSE"))).isEmpty();
+    }
+
+    @Test
+    void anImpossibleAmountRangeMatchesNothingRatherThanFailing() throws Exception {
+        search(alice, "?minAmount=100&maxAmount=50")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(0)));
+    }
+
+    @Test
+    void anAmountThatIsNotANumberIsRejected() throws Exception {
+        search(alice, "?minAmount=lots").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void anotherUsersTransactionsStayHiddenWhateverTheAmountBounds() throws Exception {
+        search(bob, "?minAmount=0&maxAmount=100000")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
     // ---- isolation ----
 
     @Test
