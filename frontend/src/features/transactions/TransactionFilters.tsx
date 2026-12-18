@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Account, Category } from '../../api/types'
 import { Button } from '../../components/ui/Button'
+import { isImpossibleAmountRange } from '../../lib/amountRange'
 import { currentMonth, monthRange, shiftMonth } from '../../lib/format'
 
 /** Special sentinel in the categoryId select to mean "no category assigned". */
@@ -14,6 +15,8 @@ export interface FilterValues {
   to: string
   includeReversed: boolean
   q: string
+  minAmount: string
+  maxAmount: string
 }
 
 const selectClasses =
@@ -47,6 +50,8 @@ export function TransactionFilters({
     const timer = setTimeout(() => onChange({ q: text }), 300)
     return () => clearTimeout(timer)
   }, [text, values.q, onChange])
+
+  const impossibleRange = isImpossibleAmountRange(values.minAmount, values.maxAmount)
 
   return (
     <form
@@ -131,6 +136,39 @@ export function TransactionFilters({
         To
         <input type="date" className={`${selectClasses} mt-1`} value={values.to} min={values.from || undefined} onChange={(e) => onChange({ to: e.target.value })} />
       </label>
+      <label className="text-xs font-medium text-slate-600">
+        Smallest amount
+        <input
+          type="number"
+          inputMode="decimal"
+          min="0"
+          step="0.01"
+          placeholder="0.00"
+          aria-describedby={impossibleRange ? 'amount-range-hint' : undefined}
+          className={`${selectClasses} mt-1`}
+          value={values.minAmount}
+          onChange={(e) => onChange({ minAmount: e.target.value })}
+        />
+      </label>
+      <label className="text-xs font-medium text-slate-600">
+        Largest amount
+        <input
+          type="number"
+          inputMode="decimal"
+          min="0"
+          step="0.01"
+          placeholder="Any"
+          aria-describedby={impossibleRange ? 'amount-range-hint' : undefined}
+          className={`${selectClasses} mt-1`}
+          value={values.maxAmount}
+          onChange={(e) => onChange({ maxAmount: e.target.value })}
+        />
+      </label>
+      {impossibleRange && (
+        <p id="amount-range-hint" role="status" className="text-xs text-amber-700 sm:col-span-2 md:col-span-3 xl:col-span-6">
+          Nothing can match: the smallest amount is above the largest.
+        </p>
+      )}
       <div className="flex items-end justify-between gap-2 xl:flex-col xl:items-start xl:justify-end">
         <label className="flex items-center gap-2 pb-2 text-sm text-slate-600">
           <input

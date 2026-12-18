@@ -155,6 +155,46 @@ describe('TransactionsPage', () => {
     expect(new URL(listCalls().at(-1)!, 'http://localhost').searchParams.get('q')).toBeNull()
   })
 
+  it('sends the amount bounds from the address bar to both the list and the totals', async () => {
+    renderPage('/transactions?minAmount=10.00&maxAmount=99.99')
+
+    await screen.findByText('Lunch')
+
+    expect(screen.getByLabelText('Smallest amount')).toHaveValue(10)
+    expect(screen.getByLabelText('Largest amount')).toHaveValue(99.99)
+    const list = new URL(listCalls()[0], 'http://localhost')
+    expect(list.searchParams.get('minAmount')).toBe('10.00')
+    expect(list.searchParams.get('maxAmount')).toBe('99.99')
+    const totals = new URL(summaryCalls()[0], 'http://localhost')
+    expect(totals.searchParams.get('minAmount')).toBe('10.00')
+    expect(totals.searchParams.get('maxAmount')).toBe('99.99')
+  })
+
+  it('asks for a new list when an amount bound is typed, from the first page', async () => {
+    renderPage()
+    await screen.findByText('Lunch')
+
+    await userEvent.type(screen.getByLabelText('Smallest amount'), '25')
+
+    await waitFor(() => expect(new URL(listCalls().at(-1)!, 'http://localhost').searchParams.get('minAmount')).toBe('25'))
+    expect(new URL(listCalls().at(-1)!, 'http://localhost').searchParams.get('page')).toBe('0')
+    expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument()
+  })
+
+  it('warns when the smallest amount is above the largest', async () => {
+    renderPage('/transactions?minAmount=100&maxAmount=50')
+
+    expect(await screen.findByText('Nothing can match: the smallest amount is above the largest.')).toBeInTheDocument()
+  })
+
+  it('does not warn about a range that can match', async () => {
+    renderPage('/transactions?minAmount=50&maxAmount=100')
+
+    await screen.findByText('Lunch')
+
+    expect(screen.queryByText(/Nothing can match/)).not.toBeInTheDocument()
+  })
+
   it('reports totals and lets the user move between pages', async () => {
     fetchMock.mockImplementation(async (url: string) => {
       if (url.startsWith('/api/v1/accounts')) return json([account])

@@ -36,6 +36,8 @@ function readParams(params: URLSearchParams) {
     to: params.get('to') ?? '',
     includeReversed: params.get('includeReversed') === 'true',
     q: params.get('q') ?? '',
+    minAmount: params.get('minAmount') ?? '',
+    maxAmount: params.get('maxAmount') ?? '',
   }
   const page = Math.max(0, Number(params.get('page') ?? 0) || 0)
   const sort = params.get('sort') ?? DEFAULT_SORT
@@ -54,6 +56,9 @@ function toFilterParams(filters: FilterValues): TransactionSummaryFilters {
     to: filters.to || undefined,
     includeReversed: filters.includeReversed || undefined,
     q: filters.q.trim() || undefined,
+    // Sent as text: the server compares the exact decimal, so nothing is rounded on the way.
+    minAmount: filters.minAmount.trim() || undefined,
+    maxAmount: filters.maxAmount.trim() || undefined,
   }
 }
 
@@ -129,6 +134,8 @@ export default function TransactionsPage() {
     if (merged.to) next.set('to', merged.to)
     if (merged.includeReversed) next.set('includeReversed', 'true')
     if (merged.q) next.set('q', merged.q)
+    if (merged.minAmount) next.set('minAmount', merged.minAmount)
+    if (merged.maxAmount) next.set('maxAmount', merged.maxAmount)
     if (nextSort !== DEFAULT_SORT) next.set('sort', nextSort)
     setParams(next) // changing a filter or the sort starts again from the first page
   }

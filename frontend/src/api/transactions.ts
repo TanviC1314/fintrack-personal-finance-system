@@ -10,6 +10,9 @@ export interface TransactionFilters {
   to?: string
   includeReversed?: boolean
   q?: string
+  /** Inclusive bounds on the amount, sent as written so the server compares exact decimals. */
+  minAmount?: string
+  maxAmount?: string
   page?: number
   size?: number
   sort?: string
