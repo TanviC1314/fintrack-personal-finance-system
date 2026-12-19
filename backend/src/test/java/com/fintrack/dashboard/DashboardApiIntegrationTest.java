@@ -214,6 +214,49 @@ class DashboardApiIntegrationTest {
                 .andExpect(jsonPath("$.categories[2].percentage").value(3.8));
     }
 
+    @Test
+    void eachCategorySaysWhatItCostTheMonthBefore() throws Exception {
+        dashboard(alice, "/categories?month=2025-03")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.previousMonth").value("2025-02"))
+                .andExpect(jsonPath("$.categories[0].categoryName").value("Food"))
+                .andExpect(jsonPath("$.categories[0].previousAmount").value(40.00))
+                .andExpect(jsonPath("$.categories[0].change").value(160.00))
+                .andExpect(jsonPath("$.categories[1].categoryName").value("Transport"))
+                .andExpect(jsonPath("$.categories[1].previousAmount").value(0.00))
+                .andExpect(jsonPath("$.categories[1].change").value(50.00))
+                .andExpect(jsonPath("$.categories[2].categoryName").value("Uncategorised"))
+                .andExpect(jsonPath("$.categories[2].previousAmount").value(0.00))
+                .andExpect(jsonPath("$.categories[2].change").value(10.00));
+    }
+
+    @Test
+    void theComparisonLooksAtTheMonthBeforeTheOneAsked() throws Exception {
+        dashboard(alice, "/categories?month=2025-02")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.previousMonth").value("2025-01"))
+                .andExpect(jsonPath("$.categories[0].categoryName").value("Food"))
+                .andExpect(jsonPath("$.categories[0].amount").value(40.00))
+                .andExpect(jsonPath("$.categories[0].previousAmount").value(0.00))
+                .andExpect(jsonPath("$.categories[0].change").value(40.00));
+    }
+
+    @Test
+    void theComparisonIgnoresAnotherUsersSpendingAndOtherCurrencies() throws Exception {
+        UUID bobsAccount = api.createAccount(bob, "Bobs current", "1000.00");
+        api.createTransaction(bob, bobsAccount, "EXPENSE", "777.00", "Food", "2025-02-14");
+
+        dashboard(alice, "/categories?month=2025-03")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categories[0].categoryName").value("Food"))
+                .andExpect(jsonPath("$.categories[0].previousAmount").value(40.00));
+
+        dashboard(bob, "/categories?month=2025-03")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.previousMonth").value("2025-02"))
+                .andExpect(jsonPath("$.categories", hasSize(0)));
+    }
+
     // ---- bad input and authentication ----
 
     @ParameterizedTest

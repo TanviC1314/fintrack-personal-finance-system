@@ -102,24 +102,41 @@ public class DashboardService {
         return new MonthlyTrend(currency, points);
     }
 
+    /**
+     * The month's spending by category, each category set against what the same category cost the month
+     * before. Both months are read with the same aggregate query, so the comparison is a subtraction of
+     * two exact decimal sums and never a figure the browser worked out from rounded values.
+     */
     public CategorySpendingReport spendingByCategory(UUID userId, YearMonth month, String requestedCurrency) {
         YearMonth period = monthOrCurrent(month);
+        YearMonth previous = period.minusMonths(1);
         String currency = resolveCurrency(userId, requestedCurrency);
         if (currency == null) {
-            return new CategorySpendingReport(null, period.toString(), zero(), List.of());
+            return new CategorySpendingReport(null, period.toString(), zero(), previous.toString(), List.of());
         }
 
         List<CategoryTotal> rows = transactionRepository.expenseTotalsByCategory(
                 userId, currency, period.atDay(1), period.atEndOfMonth());
+        Map<UUID, BigDecimal> before = new HashMap<>();
+        for (CategoryTotal row : transactionRepository.expenseTotalsByCategory(
+                userId, currency, previous.atDay(1), previous.atEndOfMonth())) {
+            before.merge(row.categoryId(), row.total(), BigDecimal::add);
+        }
+
         BigDecimal totalSpent = rows.stream().map(CategoryTotal::total).reduce(zero(), BigDecimal::add);
         List<CategorySpendingReport.Entry> entries = rows.stream()
-                .map(row -> new CategorySpendingReport.Entry(
-                        row.categoryId(),
-                        row.categoryName() == null ? UNCATEGORISED : row.categoryName(),
-                        row.total(),
-                        percentage(row.total(), totalSpent)))
+                .map(row -> {
+                    BigDecimal previousAmount = before.getOrDefault(row.categoryId(), zero());
+                    return new CategorySpendingReport.Entry(
+                            row.categoryId(),
+                            row.categoryName() == null ? UNCATEGORISED : row.categoryName(),
+                            row.total(),
+                            percentage(row.total(), totalSpent),
+                            previousAmount,
+                            row.total().subtract(previousAmount));
+                })
                 .toList();
-        return new CategorySpendingReport(currency, period.toString(), totalSpent, entries);
+        return new CategorySpendingReport(currency, period.toString(), totalSpent, previous.toString(), entries);
     }
 
     /**

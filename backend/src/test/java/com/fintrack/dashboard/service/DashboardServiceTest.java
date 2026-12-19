@@ -223,6 +223,68 @@ class DashboardServiceTest {
     }
 
     @Test
+    void eachCategoryIsSetAgainstTheSameCategoryTheMonthBefore() {
+        UUID foodId = UUID.randomUUID();
+        UUID rentId = UUID.randomUUID();
+        YearMonth february = MARCH.minusMonths(1);
+        callerHasAnActiveAccountIn("EUR");
+        when(transactionRepository.expenseTotalsByCategory(userId, "EUR", MARCH.atDay(1), MARCH.atEndOfMonth()))
+                .thenReturn(List.of(
+                        new CategoryTotal(rentId, "Rent", new BigDecimal("900.00")),
+                        new CategoryTotal(foodId, "Food", new BigDecimal("80.25")),
+                        new CategoryTotal(null, null, new BigDecimal("4.00"))));
+        when(transactionRepository.expenseTotalsByCategory(userId, "EUR", february.atDay(1), february.atEndOfMonth()))
+                .thenReturn(List.of(
+                        new CategoryTotal(rentId, "Rent", new BigDecimal("900.00")),
+                        new CategoryTotal(foodId, "Food", new BigDecimal("112.75")),
+                        new CategoryTotal(null, null, new BigDecimal("4.00"))));
+
+        CategorySpendingReport report = service.spendingByCategory(userId, MARCH, null);
+
+        assertThat(report.previousMonth()).isEqualTo(february.toString());
+        CategorySpendingReport.Entry rent = report.categories().get(0);
+        assertThat(rent.previousAmount()).isEqualByComparingTo("900.00");
+        assertThat(rent.change()).isEqualByComparingTo("0.00");
+        CategorySpendingReport.Entry food = report.categories().get(1);
+        assertThat(food.previousAmount()).isEqualByComparingTo("112.75");
+        assertThat(food.change()).isEqualByComparingTo("-32.50");
+        CategorySpendingReport.Entry uncategorised = report.categories().get(2);
+        assertThat(uncategorised.previousAmount()).isEqualByComparingTo("4.00");
+        assertThat(uncategorised.change()).isEqualByComparingTo("0.00");
+    }
+
+    @Test
+    void aCategoryWithNothingSpentOnItLastMonthComparesAgainstZero() {
+        UUID holidayId = UUID.randomUUID();
+        YearMonth february = MARCH.minusMonths(1);
+        callerHasAnActiveAccountIn("EUR");
+        when(transactionRepository.expenseTotalsByCategory(userId, "EUR", MARCH.atDay(1), MARCH.atEndOfMonth()))
+                .thenReturn(List.of(new CategoryTotal(holidayId, "Holiday", new BigDecimal("432.10"))));
+        when(transactionRepository.expenseTotalsByCategory(userId, "EUR", february.atDay(1), february.atEndOfMonth()))
+                .thenReturn(List.of(new CategoryTotal(UUID.randomUUID(), "Books", new BigDecimal("20.00"))));
+
+        CategorySpendingReport report = service.spendingByCategory(userId, MARCH, null);
+
+        assertThat(report.categories()).hasSize(1);
+        CategorySpendingReport.Entry holiday = report.categories().get(0);
+        assertThat(holiday.previousAmount()).isEqualByComparingTo("0.00");
+        assertThat(holiday.change()).isEqualByComparingTo("432.10");
+    }
+
+    @Test
+    void aCallerWithoutAccountsStillLearnsWhichMonthWouldBeCompared() {
+        when(accountRepository.findFirstByUserIdAndStatusOrderByCreatedAtAsc(userId, AccountStatus.ACTIVE))
+                .thenReturn(Optional.empty());
+
+        CategorySpendingReport report = service.spendingByCategory(userId, MARCH, null);
+
+        assertThat(report.currency()).isNull();
+        assertThat(report.month()).isEqualTo(MARCH.toString());
+        assertThat(report.previousMonth()).isEqualTo(MARCH.minusMonths(1).toString());
+        assertThat(report.categories()).isEmpty();
+    }
+
+    @Test
     void aMonthWithoutSpendingHasNoCategoriesAndNoDivisionByZero() {
         callerHasAnActiveAccountIn("EUR");
         when(transactionRepository.expenseTotalsByCategory(any(), any(), any(), any())).thenReturn(List.of());
