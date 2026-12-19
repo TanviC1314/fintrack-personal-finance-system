@@ -60,7 +60,20 @@ export interface CategorySpendingReport {
   currency: string | null
   month: string
   totalSpent: number
-  categories: { categoryId: string | null; categoryName: string; amount: number; percentage: number }[]
+  /** The month the comparison figures come from, as yyyy-MM: always the month before `month`. */
+  previousMonth: string
+  categories: CategorySpending[]
+}
+
+export interface CategorySpending {
+  categoryId: string | null
+  categoryName: string
+  amount: number
+  percentage: number
+  /** What the same category cost in `previousMonth`; zero when nothing was spent on it then. */
+  previousAmount: number
+  /** `amount` minus `previousAmount`, worked out by the server in exact decimals. */
+  change: number
 }
 
 /** Totals for every transaction a search matches, kept apart by the account's currency. */
