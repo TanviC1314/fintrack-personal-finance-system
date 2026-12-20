@@ -20,11 +20,16 @@ export function CreateBudgetModal({
   month,
   categories,
   defaultCurrency,
+  defaultCategoryId = '',
+  defaultAmount = '',
   onClose,
 }: {
   month: string
   categories: Category[]
   defaultCurrency: string
+  /** Opened from a suggestion: the category and limit the form starts on. Both stay editable. */
+  defaultCategoryId?: string
+  defaultAmount?: string
   onClose: () => void
 }) {
   const toast = useToast()
@@ -37,7 +42,7 @@ export function CreateBudgetModal({
     formState: { errors },
   } = useForm<CreateBudgetForm>({
     resolver: zodResolver(createBudgetSchema),
-    defaultValues: { categoryId: '', currency: defaultCurrency, amount: '' },
+    defaultValues: { categoryId: defaultCategoryId, currency: defaultCurrency, amount: defaultAmount },
   })
 
   const create = useMutation({

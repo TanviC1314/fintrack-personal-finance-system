@@ -11,3 +11,11 @@ export const MONEY_FORMAT_MESSAGE = 'Enter an amount like 12.50 (at most two dec
 export function parseMoney(text: string): number {
   return Number(text.trim())
 }
+
+/**
+ * An amount from the API as text for a money input: always two decimals, so it matches MONEY_PATTERN
+ * and the form sends back exactly what was shown. Values come from NUMERIC(19,2), so no rounding happens.
+ */
+export function moneyInputValue(amount: number): string {
+  return amount.toFixed(2)
+}

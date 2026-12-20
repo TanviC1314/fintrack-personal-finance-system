@@ -11,6 +11,12 @@ const budget = (overrides = {}) => ({
   amount: 200, spent: 150.5, remaining: 49.5, utilisationPercent: 75.3, exceeded: false, ...overrides,
 })
 const categories = [{ id: 'c1', name: 'Groceries', createdAt: '' }, { id: 'c2', name: 'Travel', createdAt: '' }]
+const spendingReport = (entries: unknown[] = []) => ({
+  currency: 'EUR', month: currentMonth(), totalSpent: 0, previousMonth: shiftMonth(currentMonth(), -1), categories: entries,
+})
+const spentOn = (categoryId: string | null, categoryName: string, amount: number) => ({
+  categoryId, categoryName, amount, percentage: 0, previousAmount: 0, change: 0,
+})
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -29,12 +35,15 @@ function renderPage() {
 describe('BudgetsPage', () => {
   const fetchMock = vi.fn()
   let budgets: unknown[]
+  let spending: unknown
 
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock)
     budgets = [budget()]
+    spending = spendingReport()
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url.startsWith('/api/v1/categories')) return json(categories)
+      if (url.startsWith('/api/v1/dashboard/categories')) return json(spending)
       if (url.startsWith('/api/v1/accounts')) return json([])
       if (url.startsWith('/api/v1/budgets') && init?.method === 'POST') return json(budget(), 201)
       return json(budgets)
@@ -107,6 +116,7 @@ describe('BudgetsPage', () => {
     let copied = false
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url.startsWith('/api/v1/categories')) return json(categories)
+      if (url.startsWith('/api/v1/dashboard/categories')) return json(spending)
       if (url.startsWith('/api/v1/accounts')) return json([])
       if (url === '/api/v1/budgets/copy' && init?.method === 'POST') {
         copied = true
@@ -152,9 +162,62 @@ describe('BudgetsPage', () => {
     expect(JSON.parse(post[1].body).month).toMatch(/^\d{4}-\d{2}$/)
   })
 
+  it('names the month\u2019s spending that has no budget, and offers to set one', async () => {
+    spending = spendingReport([spentOn('c2', 'Travel', 120.5), spentOn('c1', 'Groceries', 300), spentOn(null, 'No category', 80)])
+
+    renderPage()
+
+    const card = (await screen.findByRole('heading', { name: 'Spending with no budget' })).closest('section')!
+    // Groceries already has a budget, and uncategorised spending cannot have one.
+    expect(within(card).getByText('Travel')).toBeInTheDocument()
+    expect(within(card).getByText('\u20ac120.50 spent')).toBeInTheDocument()
+    expect(within(card).queryByText('Groceries')).not.toBeInTheDocument()
+    expect(within(card).queryByText('No category')).not.toBeInTheDocument()
+  })
+
+  it('opens the new-budget form on the suggested category and amount, and creates it unchanged', async () => {
+    spending = spendingReport([spentOn('c2', 'Travel', 120.5)])
+
+    renderPage()
+    const card = (await screen.findByRole('heading', { name: 'Spending with no budget' })).closest('section')!
+
+    await userEvent.click(within(card).getByRole('button', { name: 'Set a budget' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByLabelText('Category')).toHaveValue('c2')
+    expect(within(dialog).getByLabelText('Monthly limit')).toHaveValue('120.50')
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create budget' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')!
+    expect(JSON.parse(post[1].body)).toMatchObject({ categoryId: 'c2', amount: 120.5, currency: 'EUR' })
+  })
+
+  it('shows no suggestion card when every category spent on already has a budget', async () => {
+    spending = spendingReport([spentOn('c1', 'Groceries', 300)])
+
+    renderPage()
+    await screen.findByText('\u20ac150.50 of \u20ac200.00')
+
+    expect(screen.queryByRole('heading', { name: 'Spending with no budget' })).not.toBeInTheDocument()
+  })
+
+  it('leaves the New budget form empty when it is not opened from a suggestion', async () => {
+    spending = spendingReport([spentOn('c2', 'Travel', 120.5)])
+
+    renderPage()
+    await screen.findByText('\u20ac150.50 of \u20ac200.00')
+
+    await userEvent.click(screen.getByRole('button', { name: 'New budget' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByLabelText('Category')).toHaveValue('')
+    expect(within(dialog).getByLabelText('Monthly limit')).toHaveValue('')
+  })
+
   it('validates the limit and shows a duplicate-budget message from the server', async () => {
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url.startsWith('/api/v1/categories')) return json(categories)
+      if (url.startsWith('/api/v1/dashboard/categories')) return json(spending)
       if (url.startsWith('/api/v1/accounts')) return json([])
       if (init?.method === 'POST') return json({ title: 'Conflict', detail: 'A budget for this category, month and currency already exists. Update it instead.' }, 409)
       return json(budgets)

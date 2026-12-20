@@ -10,15 +10,20 @@ import { Card } from '../../components/ui/Card'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States'
 import { currentMonth, formatMonth, shiftMonth } from '../../lib/format'
+import { moneyInputValue } from '../../lib/money'
+import type { UnbudgetedCategory } from '../../lib/unbudgeted'
 import { BudgetCard } from './BudgetCard'
 import { CreateBudgetModal, EditBudgetModal } from './BudgetModals'
 import { CategoriesModal } from './CategoriesModal'
 import { CopyBudgetsButton } from './CopyBudgetsButton'
+import { UnbudgetedCategories } from './UnbudgetedCategories'
 
 export default function BudgetsPage() {
   const [month, setMonth] = useState(currentMonth())
   const [onlyExceeded, setOnlyExceeded] = useState(false)
   const [creating, setCreating] = useState(false)
+  // Set when the new-budget form is opened from the "spending with no budget" card.
+  const [prefill, setPrefill] = useState<{ categoryId: string; amount: string; currency: string } | null>(null)
   const [editing, setEditing] = useState<Budget | null>(null)
   const [managingCategories, setManagingCategories] = useState(false)
 
@@ -52,7 +57,7 @@ export default function BudgetsPage() {
               <Tags className="h-4 w-4" aria-hidden="true" />
               Categories
             </Button>
-            <Button onClick={() => setCreating(true)} disabled={noCategories || !categories.isSuccess} title={noCategories ? 'Create a category first' : undefined}>
+            <Button onClick={() => { setPrefill(null); setCreating(true) }} disabled={noCategories || !categories.isSuccess} title={noCategories ? 'Create a category first' : undefined}>
               <Plus className="h-4 w-4" aria-hidden="true" />
               New budget
             </Button>
@@ -92,7 +97,7 @@ export default function BudgetsPage() {
               message="Set a limit for a category and watch how much of it you have used."
               action={
                 <div className="flex flex-wrap items-center justify-center gap-2">
-                  <Button onClick={() => setCreating(true)}>Create a budget</Button>
+                  <Button onClick={() => { setPrefill(null); setCreating(true) }}>Create a budget</Button>
                   <CopyBudgetsButton month={month} />
                 </div>
               }
@@ -107,7 +112,30 @@ export default function BudgetsPage() {
         )}
       </Card>
 
-      {creating && categories.data && <CreateBudgetModal month={month} categories={categories.data} defaultCurrency={defaultCurrency} onClose={() => setCreating(false)} />}
+      {/* Only over the full list: the "only over budget" view hides budgets that do exist. */}
+      {!onlyExceeded && budgets.isSuccess && categories.isSuccess && (
+        <UnbudgetedCategories
+          month={month}
+          currency={defaultCurrency}
+          budgets={budgets.data}
+          categories={categories.data}
+          onCreate={(entry: UnbudgetedCategory, currency: string) => {
+            setPrefill({ categoryId: entry.categoryId, amount: moneyInputValue(entry.amount), currency })
+            setCreating(true)
+          }}
+        />
+      )}
+
+      {creating && categories.data && (
+        <CreateBudgetModal
+          month={month}
+          categories={categories.data}
+          defaultCurrency={prefill?.currency ?? defaultCurrency}
+          defaultCategoryId={prefill?.categoryId}
+          defaultAmount={prefill?.amount}
+          onClose={() => setCreating(false)}
+        />
+      )}
       {editing && <EditBudgetModal budget={editing} onClose={() => setEditing(null)} />}
       {managingCategories && <CategoriesModal onClose={() => setManagingCategories(false)} />}
     </>
