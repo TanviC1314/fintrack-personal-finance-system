@@ -19,6 +19,7 @@ import { downloadCsv, transactionsToCsv } from '../../lib/csvExport'
 import { signFor, signedAmountClasses } from '../../lib/transactionDisplay'
 import { useRefreshMoneyData } from '../../lib/useRefreshMoneyData'
 import { TransactionTypeBadge } from '../dashboard/TransactionTypeBadge'
+import { CategoryChip } from './CategoryChip'
 import { EditTransactionModal } from './EditTransactionModal'
 import { TransactionFilters as FilterBar, UNCATEGORIZED_VALUE, type FilterValues } from './TransactionFilters'
 import { TransactionTotals } from './TransactionTotals'
@@ -237,9 +238,9 @@ export default function TransactionsPage() {
                             <td className="whitespace-nowrap px-5 py-3">{formatDate(t.transactionDate)}</td>
                             <td className="px-5 py-3">
                               <p className={`font-medium ${reversed ? 'line-through' : 'text-slate-800'}`}>{t.description ?? t.categoryName ?? '-'}</p>
-                              <p className="text-xs text-slate-500">
-                                {t.categoryName && t.description ? t.categoryName : null}
-                                {reversed && <span className="ml-1 rounded-full bg-slate-200 px-2 py-0.5 font-medium text-slate-600 no-underline">Reversed</span>}
+                              <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                                {!reversed && <CategoryChip name={t.categoryName} />}
+                                {reversed && <span className="rounded-full bg-slate-200 px-2 py-0.5 font-medium text-slate-600 no-underline">Reversed</span>}
                               </p>
                             </td>
                             <td className="hidden px-5 py-3 sm:table-cell">{account?.name ?? '-'}</td>
