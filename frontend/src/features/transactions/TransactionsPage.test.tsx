@@ -204,8 +204,7 @@ describe('TransactionsPage', () => {
     })
     renderPage('/transactions?page=1')
 
-    expect(await screen.findByText(/Page 2 of 3/)).toBeInTheDocument()
-    expect(screen.getByText(/45 transactions/)).toBeInTheDocument()
+    expect(await screen.findByText(/Page 2 of 3 · 45 transactions/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }))
 
     await screen.findByText('Lunch')

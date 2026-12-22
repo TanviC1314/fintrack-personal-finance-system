@@ -215,7 +215,7 @@ export default function TransactionsPage() {
           ) : (
             data && (
               <>
-                {summary.data && <TransactionTotals summary={summary.data} />}
+                {summary.data && <TransactionTotals summary={summary.data} count={data.totalElements} />}
                 <div className="overflow-x-auto">
                   <table className="min-w-full text-sm">
                     <thead className="bg-slate-50 text-xs text-slate-500">
