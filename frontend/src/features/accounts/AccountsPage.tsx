@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Archive, Pencil, Plus } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { accountsApi } from '../../api/accounts'
 import { describeError } from '../../api/client'
 import type { Account } from '../../api/types'
@@ -33,7 +34,16 @@ function AccountRow({ account, onRename, onArchive }: { account: Account; onRena
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 py-4">
       <div className="min-w-0">
-        <p className={`truncate font-medium ${archived ? 'text-slate-400' : 'text-slate-900'}`}>{account.name}</p>
+        {archived ? (
+          <p className="truncate font-medium text-slate-400">{account.name}</p>
+        ) : (
+          <Link
+            to={`/transactions?accountId=${account.id}`}
+            className="truncate font-medium text-slate-900 hover:text-brand-700 hover:underline"
+          >
+            {account.name}
+          </Link>
+        )}
         <p className="mt-0.5 flex items-center gap-2 text-xs text-slate-500">
           <span>{typeLabel(account.type)}</span>
           <span aria-hidden="true">·</span>

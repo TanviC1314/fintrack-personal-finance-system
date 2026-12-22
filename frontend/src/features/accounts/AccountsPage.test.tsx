@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
 import { ToastProvider } from '../../components/ui/Toast'
 import AccountsPage from './AccountsPage'
 
@@ -17,11 +18,13 @@ function json(body: unknown, status = 200) {
 
 function renderPage() {
   return render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <ToastProvider>
-        <AccountsPage />
-      </ToastProvider>
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ToastProvider>
+          <AccountsPage />
+        </ToastProvider>
+      </QueryClientProvider>
+    </MemoryRouter>,
   )
 }
 
@@ -35,6 +38,17 @@ describe('AccountsPage', () => {
   afterEach(() => {
     fetchMock.mockReset()
     vi.unstubAllGlobals()
+  })
+
+  it('the account name links to transactions filtered by that account', async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes('/balance-history')) return json({ currency: 'EUR', points: [] })
+      return json([current, empty])
+    })
+    renderPage()
+
+    const link = await screen.findByRole('link', { name: 'Current' })
+    expect(link).toHaveAttribute('href', '/transactions?accountId=a1')
   })
 
   it('lists accounts with their balances and only lets an empty account be archived', async () => {
