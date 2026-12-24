@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Account, Category } from '../../api/types'
 import { Button } from '../../components/ui/Button'
 import { isImpossibleAmountRange } from '../../lib/amountRange'
 import { currentMonth, monthRange, shiftMonth } from '../../lib/format'
+import { useFocusShortcut } from '../../lib/useFocusShortcut'
 
 /** Special sentinel in the categoryId select to mean "no category assigned". */
 export const UNCATEGORIZED_VALUE = 'UNCATEGORIZED'
@@ -37,6 +38,9 @@ export function TransactionFilters({
   onClear: () => void
   isFiltered: boolean
 }) {
+  const searchRef = useRef<HTMLInputElement>(null)
+  useFocusShortcut(searchRef, '/')
+
   // The box keeps its own text so typing is instant; the URL (and so the API call) follows after a pause.
   const [text, setText] = useState(values.q)
   const [seenQ, setSeenQ] = useState(values.q)
@@ -62,9 +66,11 @@ export function TransactionFilters({
       <label className="text-xs font-medium text-slate-600 sm:col-span-2 md:col-span-3 xl:col-span-6">
         Search description
         <input
+          ref={searchRef}
           type="search"
           maxLength={100}
           placeholder="e.g. coffee"
+          aria-label="Search description"
           className={`${selectClasses} mt-1`}
           value={text}
           onChange={(e) => setText(e.target.value)}

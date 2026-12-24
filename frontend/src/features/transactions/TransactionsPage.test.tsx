@@ -78,6 +78,16 @@ describe('TransactionsPage', () => {
     expect(within(reversedRow).queryByRole('button')).toBeNull()
   })
 
+  it('focuses the description search when the user presses /', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Lunch')
+
+    await user.keyboard('/')
+
+    expect(screen.getByRole('searchbox', { name: 'Search description' })).toHaveFocus()
+  })
+
   it('sends the filters from the address bar to the API', async () => {
     renderPage('/transactions?type=EXPENSE&from=2025-03-01&to=2025-03-31&page=2&sort=amount,asc')
 
