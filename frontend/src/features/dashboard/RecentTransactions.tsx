@@ -2,6 +2,7 @@ import type { Account, Transaction } from '../../api/types'
 import { EmptyState } from '../../components/ui/States'
 import { formatDate, formatMoney } from '../../lib/format'
 import { signFor, signedAmountClasses } from '../../lib/transactionDisplay'
+import { CategoryChip } from '../transactions/CategoryChip'
 import { TransactionTypeBadge } from './TransactionTypeBadge'
 
 export function RecentTransactions({
@@ -36,7 +37,11 @@ export function RecentTransactions({
               <td className="whitespace-nowrap px-5 py-3 text-slate-600">{formatDate(t.transactionDate)}</td>
               <td className="px-5 py-3">
                 <p className="font-medium text-slate-800">{t.description ?? t.categoryName ?? '-'}</p>
-                {t.categoryName && t.description && <p className="text-xs text-slate-500">{t.categoryName}</p>}
+                {t.description && (
+                  <p className="mt-0.5">
+                    <CategoryChip name={t.categoryName} />
+                  </p>
+                )}
               </td>
               <td className="hidden px-5 py-3 text-slate-600 sm:table-cell">{accountName(t.accountId)}</td>
               <td className="hidden px-5 py-3 md:table-cell">
