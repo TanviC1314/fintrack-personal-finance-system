@@ -11,7 +11,7 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States'
 import { useToast } from '../../components/ui/Toast'
-import { formatMoney } from '../../lib/format'
+import { formatMoney, formatMonth } from '../../lib/format'
 import { CreateAccountModal, RenameAccountModal } from './AccountModals'
 import { Sparkline } from './Sparkline'
 import { ACCOUNT_TYPES } from './schemas'
@@ -48,6 +48,8 @@ function AccountRow({ account, onRename, onArchive }: { account: Account; onRena
           <span>{typeLabel(account.type)}</span>
           <span aria-hidden="true">·</span>
           <span>{account.currency}</span>
+          <span aria-hidden="true">·</span>
+          <span>opened {formatMonth(account.createdAt.slice(0, 7))}</span>
           {archived && <span className="rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-600">Archived</span>}
         </p>
       </div>

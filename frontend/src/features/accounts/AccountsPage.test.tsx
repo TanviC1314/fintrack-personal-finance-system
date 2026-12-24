@@ -64,6 +64,16 @@ describe('AccountsPage', () => {
     expect(screen.getByRole('button', { name: 'Archive Old wallet' })).toBeEnabled()
   })
 
+  it('shows the month the account was opened in the account meta row', async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes('/balance-history')) return json({ currency: 'EUR', points: [] })
+      return json([current])
+    })
+    renderPage()
+
+    expect(await screen.findByText(/opened January 2025/)).toBeInTheDocument()
+  })
+
   it('shows an empty state with a way forward when there are no accounts', async () => {
     fetchMock.mockResolvedValue(json([]))
 
