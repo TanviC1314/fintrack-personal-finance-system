@@ -90,3 +90,6 @@ Small follow-up features, one or two commits each.
 - [x] 2026-12-22 Category chip on transaction rows: CategoryChip shows a styled pill with the category name or a muted "No category" pill when no category is set (3 new tests)
 - [x] 2026-12-22 Account name links to filtered transactions: clicking an active account's name in the accounts list navigates to /transactions?accountId=... (1 new test, MemoryRouter added to test setup)
 - [x] 2026-12-22 Transaction count in the totals bar: the in/out/net bar now shows "N transactions" at the right edge (5 new tests in TransactionTotals.test.tsx)
+- [x] 2026-12-24 Press / to focus the description search on the transactions page: adds useFocusShortcut hook (ported from ChapelBook) to TransactionFilters (1 new test)
+- [x] 2026-12-24 Account opening month in the account row meta: each row now says "opened Month Year" so users can see when an account was created (1 new test)
+- [x] 2026-12-24 CategoryChip in dashboard recent transactions: replaces the plain text category subtitle in the recent-transactions table with the same CategoryChip used on the transactions page (3 new tests)
