@@ -9,8 +9,16 @@ export interface CreateTransferInput {
   transferDate: string
 }
 
+export interface TransferListParams {
+  page: number
+  size: number
+  /** Matches either side of a transfer, so it covers money both into and out of that account. */
+  accountId?: string
+}
+
 export const transfersApi = {
-  list: (page: number, size: number) => request<Page<Transfer>>('/transfers', { query: { page, size } }),
+  list: ({ page, size, accountId }: TransferListParams) =>
+    request<Page<Transfer>>('/transfers', { query: { page, size, accountId } }),
   /** The idempotency key makes a retry of the same request safe: the server never moves the money twice. */
   create: (body: CreateTransferInput, idempotencyKey: string) =>
     request<Transfer>('/transfers', { method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey } }),

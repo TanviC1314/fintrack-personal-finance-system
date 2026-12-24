@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, Download } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { accountsApi } from '../../api/accounts'
 import { describeError } from '../../api/client'
 import { transfersApi } from '../../api/transfers'
@@ -18,16 +18,35 @@ import { TransferForm } from './TransferForm'
 const PAGE_SIZE = 10
 const EXPORT_SIZE = 1000
 
+const selectClasses =
+  'rounded-lg border-0 bg-white py-1.5 pl-3 pr-8 text-sm text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-brand-600'
+
 export default function TransfersPage() {
-  const [page, setPage] = useState(0)
+  // The account filter and the page live in the URL, so a filtered history can be linked to and survives Back.
+  const [params, setParams] = useSearchParams()
+  const accountId = params.get('accountId') ?? ''
+  const page = Math.max(0, Number(params.get('page') ?? 0) || 0)
   const [exporting, setExporting] = useState(false)
   const toast = useToast()
   const accounts = useQuery({ queryKey: ['accounts', { includeArchived: true }], queryFn: () => accountsApi.list(true) })
   const transfers = useQuery({
-    queryKey: ['transfers', page],
-    queryFn: () => transfersApi.list(page, PAGE_SIZE),
+    queryKey: ['transfers', { page, accountId }],
+    queryFn: () => transfersApi.list({ page, size: PAGE_SIZE, accountId: accountId || undefined }),
     placeholderData: (previous) => previous,
   })
+
+  /** Choosing another account starts again from the first page: page numbers do not carry over. */
+  const filterByAccount = (next: string) => {
+    const query = new URLSearchParams()
+    if (next) query.set('accountId', next)
+    setParams(query)
+  }
+  const goToPage = (target: number) => {
+    const query = new URLSearchParams(params)
+    if (target === 0) query.delete('page')
+    else query.set('page', String(target))
+    setParams(query)
+  }
 
   const active = (accounts.data ?? []).filter((a) => a.status === 'ACTIVE')
   const account = (id: string) => accounts.data?.find((a) => a.id === id)
@@ -35,7 +54,7 @@ export default function TransfersPage() {
   async function handleExport() {
     setExporting(true)
     try {
-      const all = await transfersApi.list(0, EXPORT_SIZE)
+      const all = await transfersApi.list({ page: 0, size: EXPORT_SIZE, accountId: accountId || undefined })
       const csv = transfersToCsv(all.content, accounts.data ?? [])
       downloadCsv(csv, `transfers-${new Date().toISOString().slice(0, 10)}.csv`)
     } catch (error) {
@@ -81,8 +100,21 @@ export default function TransfersPage() {
         </Card>
 
         <section className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200 lg:col-span-3" aria-label="Transfer history">
-          <header className="border-b border-slate-100 px-5 py-3">
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
             <h2 className="text-sm font-semibold text-slate-800">History</h2>
+            {(accounts.data?.length ?? 0) > 1 && (
+              <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+                Account
+                <select className={selectClasses} value={accountId} onChange={(e) => filterByAccount(e.target.value)}>
+                  <option value="">All accounts</option>
+                  {accounts.data?.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </header>
           {transfers.isPending ? (
             <div className="space-y-3 p-5">
@@ -93,7 +125,19 @@ export default function TransfersPage() {
           ) : transfers.isError ? (
             <ErrorState error={transfers.error} onRetry={() => transfers.refetch()} />
           ) : transfers.data.totalElements === 0 ? (
-            <EmptyState title="No transfers yet" message="Transfers you make will be listed here." />
+            accountId ? (
+              <EmptyState
+                title="No transfers for this account"
+                message="Nothing has moved in or out of it yet."
+                action={
+                  <Button variant="secondary" onClick={() => filterByAccount('')}>
+                    Show all transfers
+                  </Button>
+                }
+              />
+            ) : (
+              <EmptyState title="No transfers yet" message="Transfers you make will be listed here." />
+            )
           ) : (
             <>
               <ul className="divide-y divide-slate-100">
@@ -118,7 +162,7 @@ export default function TransfersPage() {
                   )
                 })}
               </ul>
-              <Pagination page={transfers.data.page} totalPages={transfers.data.totalPages} totalElements={transfers.data.totalElements} noun="transfer" onPageChange={setPage} />
+              <Pagination page={transfers.data.page} totalPages={transfers.data.totalPages} totalElements={transfers.data.totalElements} noun="transfer" onPageChange={goToPage} />
             </>
           )}
         </section>
