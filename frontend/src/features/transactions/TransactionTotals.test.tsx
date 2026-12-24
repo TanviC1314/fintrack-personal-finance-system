@@ -4,12 +4,13 @@ import type { TransactionSummary } from '../../api/types'
 import { TransactionTotals } from './TransactionTotals'
 
 const oneTotalEur: TransactionSummary = {
-  totals: [{ currency: 'EUR', moneyIn: 1000, moneyOut: 400, net: 600 }],
+  count: 12,
+  totals: [{ currency: 'EUR', count: 12, moneyIn: 1000, moneyOut: 400, net: 600 }],
 }
 
 describe('TransactionTotals', () => {
   it('renders nothing when there are no totals', () => {
-    const { container } = render(<TransactionTotals summary={{ totals: [] }} />)
+    const { container } = render(<TransactionTotals summary={{ count: 0, totals: [] }} />)
     expect(container).toBeEmptyDOMElement()
   })
 
