@@ -62,6 +62,11 @@ public class User {
         return passwordHash;
     }
 
+    /** Replaces the stored hash. The caller is responsible for verifying the old password first. */
+    public void changePasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
