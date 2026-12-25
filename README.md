@@ -102,7 +102,7 @@ Errors use RFC 9457 problem details. Another user's resource returns `404`, neve
 
 | Area | Endpoints |
 | --- | --- |
-| Authentication | `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/users/me` |
+| Authentication | `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/users/me`, `PUT /api/v1/users/me/password` |
 | Accounts | `POST`, `GET /api/v1/accounts`; `GET`, `PUT`, `DELETE` (archive) `/api/v1/accounts/{id}` |
 | Transactions | `POST`, `GET /api/v1/transactions` (filter incl. `q` text search and `minAmount`/`maxAmount` bounds, sort, page); `GET /api/v1/transactions/summary` (totals for the same filters, by currency); `GET`, `PUT`, `DELETE` (reverse) `/api/v1/transactions/{id}` |
 | Transfers | `POST /api/v1/transfers` (requires `Idempotency-Key`), `GET /api/v1/transfers` |
