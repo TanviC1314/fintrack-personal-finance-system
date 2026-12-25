@@ -12,6 +12,7 @@ import { Pagination } from '../../components/ui/Pagination'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States'
 import { describeAudit } from '../../lib/describeAudit'
 import { formatDate } from '../../lib/format'
+import { ChangePasswordCard } from './ChangePasswordCard'
 
 const PAGE_SIZE = 10
 
@@ -60,7 +61,11 @@ export default function ProfilePage() {
           </p>
         </Card>
 
-        <section className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200 lg:col-span-3" aria-label="Recent activity">
+        <div className="space-y-6 lg:col-span-2 lg:col-start-1 lg:row-start-2">
+          <ChangePasswordCard />
+        </div>
+
+        <section className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200 lg:col-span-3 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:self-start" aria-label="Recent activity">
           <header className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-100 px-5 py-3">
             <div>
               <h2 className="text-sm font-semibold text-slate-800">Recent activity</h2>
