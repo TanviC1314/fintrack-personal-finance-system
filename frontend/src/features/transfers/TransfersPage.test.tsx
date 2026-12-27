@@ -139,3 +139,108 @@ describe('TransfersPage account filter', () => {
     })
   })
 })
+
+describe('TransfersPage date range filter', () => {
+  beforeEach(() => {
+    vi.stubGlobal('URL', Object.assign(URL, {
+      createObjectURL: vi.fn(() => 'blob:csv'),
+      revokeObjectURL: vi.fn(),
+    }))
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('asks for no date bounds until one is chosen', async () => {
+    const fetchMock = renderPage()
+
+    await screen.findByText('Rainy day', { exact: false })
+    expect(transferCalls(fetchMock).every((url) => !url.includes('from=') && !url.includes('to='))).toBe(true)
+  })
+
+  it('sends the chosen dates to the server rather than filtering the page in the browser', async () => {
+    const fetchMock = renderPage()
+    await screen.findByText('Rainy day', { exact: false })
+
+    await userEvent.type(screen.getByLabelText('Transfers from date'), '2026-03-01')
+    await waitFor(() => expect(transferCalls(fetchMock).at(-1)).toContain('from=2026-03-01'))
+
+    await userEvent.type(screen.getByLabelText('Transfers to date'), '2026-03-31')
+    await waitFor(() => {
+      const last = transferCalls(fetchMock).at(-1) ?? ''
+      expect(last).toContain('from=2026-03-01')
+      expect(last).toContain('to=2026-03-31')
+    })
+  })
+
+  it('keeps the account filter when a date is chosen, and starts again from the first page', async () => {
+    const fetchMock = renderPage()
+    await screen.findByText('Rainy day', { exact: false })
+    await userEvent.selectOptions(screen.getByLabelText('Account'), 'a2')
+    await waitFor(() => expect(transferCalls(fetchMock).at(-1)).toContain('accountId=a2'))
+
+    await userEvent.type(screen.getByLabelText('Transfers from date'), '2026-03-01')
+
+    await waitFor(() => {
+      const last = transferCalls(fetchMock).at(-1) ?? ''
+      expect(last).toContain('accountId=a2')
+      expect(last).toContain('from=2026-03-01')
+      expect(last).toContain('page=0')
+    })
+  })
+
+  it('stops a range being set the wrong way round', async () => {
+    renderPage()
+    await screen.findByText('Rainy day', { exact: false })
+
+    await userEvent.type(screen.getByLabelText('Transfers from date'), '2026-03-10')
+
+    await waitFor(() => expect(screen.getByLabelText('Transfers to date')).toHaveAttribute('min', '2026-03-10'))
+  })
+
+  it('exports the same date range the history is showing', async () => {
+    const fetchMock = renderPage()
+    await screen.findByText('Rainy day', { exact: false })
+    await userEvent.type(screen.getByLabelText('Transfers from date'), '2026-03-01')
+    await waitFor(() => expect(transferCalls(fetchMock).at(-1)).toContain('from=2026-03-01'))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Export transfers as CSV' }))
+
+    await waitFor(() => {
+      const exportCall = transferCalls(fetchMock).find((url) => url.includes('size=1000'))
+      expect(exportCall).toContain('from=2026-03-01')
+    })
+  })
+
+  it('says when nothing moved between the chosen dates and offers a way back', async () => {
+    const fetchMock = renderPage([current, savings], [])
+    await screen.findByText('No transfers yet')
+
+    await userEvent.type(screen.getByLabelText('Transfers from date'), '2026-03-01')
+    expect(await screen.findByText('No transfers match these filters')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show all transfers' }))
+
+    expect(await screen.findByText('No transfers yet')).toBeInTheDocument()
+    expect(transferCalls(fetchMock).at(-1)).not.toContain('from=')
+  })
+
+  it('clears every filter at once', async () => {
+    const fetchMock = renderPage()
+    await screen.findByText('Rainy day', { exact: false })
+    await userEvent.selectOptions(screen.getByLabelText('Account'), 'a1')
+    await userEvent.type(screen.getByLabelText('Transfers from date'), '2026-03-01')
+    await waitFor(() => expect(transferCalls(fetchMock).at(-1)).toContain('from=2026-03-01'))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+
+    await waitFor(() => {
+      const last = transferCalls(fetchMock).at(-1) ?? ''
+      expect(last).not.toContain('accountId=')
+      expect(last).not.toContain('from=')
+    })
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument()
+  })
+})

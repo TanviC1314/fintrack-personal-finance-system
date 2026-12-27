@@ -22,25 +22,35 @@ const selectClasses =
   'rounded-lg border-0 bg-white py-1.5 pl-3 pr-8 text-sm text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-brand-600'
 
 export default function TransfersPage() {
-  // The account filter and the page live in the URL, so a filtered history can be linked to and survives Back.
+  // The filters and the page live in the URL, so a filtered history can be linked to and survives Back.
   const [params, setParams] = useSearchParams()
   const accountId = params.get('accountId') ?? ''
+  const from = params.get('from') ?? ''
+  const to = params.get('to') ?? ''
   const page = Math.max(0, Number(params.get('page') ?? 0) || 0)
   const [exporting, setExporting] = useState(false)
   const toast = useToast()
   const accounts = useQuery({ queryKey: ['accounts', { includeArchived: true }], queryFn: () => accountsApi.list(true) })
+  // The server reads from/to as inclusive bounds on the transfer's own date, so the dates are sent as written.
+  const listFilter = { accountId: accountId || undefined, from: from || undefined, to: to || undefined }
   const transfers = useQuery({
-    queryKey: ['transfers', { page, accountId }],
-    queryFn: () => transfersApi.list({ page, size: PAGE_SIZE, accountId: accountId || undefined }),
+    queryKey: ['transfers', { page, accountId, from, to }],
+    queryFn: () => transfersApi.list({ page, size: PAGE_SIZE, ...listFilter }),
     placeholderData: (previous) => previous,
   })
+  const isFiltered = Boolean(accountId || from || to)
 
-  /** Choosing another account starts again from the first page: page numbers do not carry over. */
-  const filterByAccount = (next: string) => {
+  /** Changing a filter starts again from the first page: page numbers do not carry over. */
+  const setFilter = (patch: { accountId?: string; from?: string; to?: string }) => {
+    const next = { accountId, from, to, ...patch }
     const query = new URLSearchParams()
-    if (next) query.set('accountId', next)
+    for (const [key, value] of Object.entries(next)) {
+      if (value) query.set(key, value)
+    }
     setParams(query)
   }
+  const filterByAccount = (next: string) => setFilter({ accountId: next })
+  const clearFilters = () => setParams(new URLSearchParams())
   const goToPage = (target: number) => {
     const query = new URLSearchParams(params)
     if (target === 0) query.delete('page')
@@ -54,7 +64,7 @@ export default function TransfersPage() {
   async function handleExport() {
     setExporting(true)
     try {
-      const all = await transfersApi.list({ page: 0, size: EXPORT_SIZE, accountId: accountId || undefined })
+      const all = await transfersApi.list({ page: 0, size: EXPORT_SIZE, ...listFilter })
       const csv = transfersToCsv(all.content, accounts.data ?? [])
       downloadCsv(csv, `transfers-${new Date().toISOString().slice(0, 10)}.csv`)
     } catch (error) {
@@ -102,19 +112,48 @@ export default function TransfersPage() {
         <section className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200 lg:col-span-3" aria-label="Transfer history">
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
             <h2 className="text-sm font-semibold text-slate-800">History</h2>
-            {(accounts.data?.length ?? 0) > 1 && (
+            <div className="flex flex-wrap items-center gap-3">
+              {(accounts.data?.length ?? 0) > 1 && (
+                <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+                  Account
+                  <select className={selectClasses} value={accountId} onChange={(e) => filterByAccount(e.target.value)}>
+                    <option value="">All accounts</option>
+                    {accounts.data?.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
-                Account
-                <select className={selectClasses} value={accountId} onChange={(e) => filterByAccount(e.target.value)}>
-                  <option value="">All accounts</option>
-                  {accounts.data?.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </select>
+                From
+                <input
+                  type="date"
+                  aria-label="Transfers from date"
+                  className={selectClasses}
+                  value={from}
+                  max={to || undefined}
+                  onChange={(e) => setFilter({ from: e.target.value })}
+                />
               </label>
-            )}
+              <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+                To
+                <input
+                  type="date"
+                  aria-label="Transfers to date"
+                  className={selectClasses}
+                  value={to}
+                  min={from || undefined}
+                  onChange={(e) => setFilter({ to: e.target.value })}
+                />
+              </label>
+              {isFiltered && (
+                <Button variant="ghost" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              )}
+            </div>
           </header>
           {transfers.isPending ? (
             <div className="space-y-3 p-5">
@@ -125,12 +164,16 @@ export default function TransfersPage() {
           ) : transfers.isError ? (
             <ErrorState error={transfers.error} onRetry={() => transfers.refetch()} />
           ) : transfers.data.totalElements === 0 ? (
-            accountId ? (
+            isFiltered ? (
               <EmptyState
-                title="No transfers for this account"
-                message="Nothing has moved in or out of it yet."
+                title={from || to ? 'No transfers match these filters' : 'No transfers for this account'}
+                message={
+                  from || to
+                    ? 'Nothing moved between these dates. Try widening the range.'
+                    : 'Nothing has moved in or out of it yet.'
+                }
                 action={
-                  <Button variant="secondary" onClick={() => filterByAccount('')}>
+                  <Button variant="secondary" onClick={clearFilters}>
                     Show all transfers
                   </Button>
                 }
