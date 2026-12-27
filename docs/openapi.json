@@ -1689,6 +1689,7 @@
     },
     "/api/v1/transfers" : {
       "get" : {
+        "description" : "Optional accountId matches either side of the transfer. Optional from/to are inclusive dates (yyyy-MM-dd) on the transfer's own date; a range the wrong way round matches nothing.",
         "operationId" : "list",
         "parameters" : [ {
           "in" : "query",
@@ -1696,6 +1697,22 @@
           "required" : false,
           "schema" : {
             "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
             "type" : "string"
           }
         }, {

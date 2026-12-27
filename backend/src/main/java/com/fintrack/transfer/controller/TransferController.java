@@ -10,8 +10,10 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.time.LocalDate;
 import java.util.UUID;
 import org.springframework.data.domain.Pageable;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -58,13 +60,20 @@ public class TransferController {
         return ResponseEntity.status(HttpStatus.CREATED).body(body);
     }
 
-    /** Lists the caller's transfers, newest first. Optional accountId matches either side of the transfer. */
+    /**
+     * Lists the caller's transfers, newest first. Optional accountId matches either side of the transfer.
+     * Optional from/to (inclusive ISO dates) narrow the list to transfers made in that range; a range the
+     * wrong way round simply matches nothing.
+     */
     @Operation(summary = "List your transfers, newest first")
     @GetMapping
     public PageResponse<TransferResponse> list(
             @AuthenticationPrincipal AuthenticatedUser caller,
             @RequestParam(required = false) UUID accountId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             Pageable pageable) {
-        return PageResponse.from(transferService.list(caller.id(), accountId, pageable).map(TransferResponse::from));
+        return PageResponse.from(
+                transferService.list(caller.id(), accountId, from, to, pageable).map(TransferResponse::from));
     }
 }

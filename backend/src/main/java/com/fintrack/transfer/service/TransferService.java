@@ -122,12 +122,21 @@ public class TransferService {
      * is fixed (a client-supplied sort is ignored) and ends in the id so pages never repeat or skip rows.
      */
     @Transactional(readOnly = true)
-    public Page<Transfer> list(UUID userId, UUID accountId, Pageable pageable) {
+    public Page<Transfer> list(UUID userId, UUID accountId, LocalDate from, LocalDate to, Pageable pageable) {
+        // The owner condition comes first and every filter is added with and(), so no filter can ever
+        // widen what a caller sees beyond their own transfers.
         Specification<Transfer> spec = (root, query, cb) -> cb.equal(root.get("userId"), userId);
         if (accountId != null) {
             spec = spec.and((root, query, cb) -> cb.or(
                     cb.equal(root.get("sourceAccountId"), accountId),
                     cb.equal(root.get("destinationAccountId"), accountId)));
+        }
+        // Both bounds are inclusive, compared against the transfer's own date rather than when it was recorded.
+        if (from != null) {
+            spec = spec.and((root, query, cb) -> cb.greaterThanOrEqualTo(root.get("transferDate"), from));
+        }
+        if (to != null) {
+            spec = spec.and((root, query, cb) -> cb.lessThanOrEqualTo(root.get("transferDate"), to));
         }
         Pageable newestFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
                 Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));

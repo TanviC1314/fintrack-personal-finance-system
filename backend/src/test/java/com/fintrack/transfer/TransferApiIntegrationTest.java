@@ -80,6 +80,13 @@ class TransferApiIntegrationTest {
         return mockMvc.perform(request);
     }
 
+    /** A transfer recorded on a given day, so the date filter can be tested against known dates. */
+    private ResultActions transferOn(Session as, UUID from, UUID to, String amount, String date) throws Exception {
+        return transferJson(as, newKey(), """
+                {"sourceAccountId":"%s","destinationAccountId":"%s","amount":%s,"transferDate":"%s"}
+                """.formatted(from, to, amount, date));
+    }
+
     private ResultActions listTransfers(Session as, String query) throws Exception {
         return mockMvc.perform(get("/api/v1/transfers" + query).header(HttpHeaders.AUTHORIZATION, as.authorization()));
     }
@@ -319,6 +326,76 @@ class TransferApiIntegrationTest {
     @Test
     void filteringByAnotherUsersAccountRevealsNothing() throws Exception {
         listTransfers(alice, "?accountId=" + bobsAccount).andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    // ---- listing: date range ----
+
+    @Test
+    void listCanBeFilteredByAnInclusiveDateRange() throws Exception {
+        transferOn(alice, current, savings, "1.00", "2025-03-01").andExpect(status().isCreated());
+        transferOn(alice, current, savings, "2.00", "2025-03-15").andExpect(status().isCreated());
+        transferOn(alice, current, savings, "3.00", "2025-03-31").andExpect(status().isCreated());
+
+        // Both ends of the range are included.
+        listTransfers(alice, "?from=2025-03-01&to=2025-03-31").andExpect(jsonPath("$.totalElements").value(3));
+        listTransfers(alice, "?from=2025-03-15&to=2025-03-15")
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].amount").value(2.00));
+        listTransfers(alice, "?from=2025-03-02&to=2025-03-30")
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].amount").value(2.00));
+    }
+
+    @Test
+    void eitherEndOfTheDateRangeCanBeLeftOut() throws Exception {
+        transferOn(alice, current, savings, "1.00", "2025-03-01").andExpect(status().isCreated());
+        transferOn(alice, current, savings, "2.00", "2025-06-01").andExpect(status().isCreated());
+
+        listTransfers(alice, "?from=2025-04-01").andExpect(jsonPath("$.totalElements").value(1));
+        listTransfers(alice, "?to=2025-04-01").andExpect(jsonPath("$.totalElements").value(1));
+        listTransfers(alice, "").andExpect(jsonPath("$.totalElements").value(2));
+    }
+
+    @Test
+    void aDateRangeTheWrongWayRoundMatchesNothing() throws Exception {
+        transferOn(alice, current, savings, "1.00", "2025-03-15").andExpect(status().isCreated());
+
+        listTransfers(alice, "?from=2025-03-31&to=2025-03-01").andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void theDateRangeCombinesWithTheAccountFilter() throws Exception {
+        UUID third = api.createAccount(alice, "Third", "0");
+        transferOn(alice, current, savings, "1.00", "2025-03-01").andExpect(status().isCreated());
+        transferOn(alice, current, third, "2.00", "2025-06-01").andExpect(status().isCreated());
+
+        listTransfers(alice, "?accountId=" + third + "&from=2025-05-01")
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].amount").value(2.00));
+        listTransfers(alice, "?accountId=" + third + "&to=2025-05-01").andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void theDateRangeNeverRevealsAnotherUsersTransfers() throws Exception {
+        UUID bobsSecond = api.createAccount(bob, "Bobs second", "0");
+        transferOn(alice, current, savings, "1.00", "2025-03-15").andExpect(status().isCreated());
+        transferOn(bob, bobsAccount, bobsSecond, "9.00", "2025-03-15").andExpect(status().isCreated());
+
+        // The same range for each user returns only that user's own transfer.
+        listTransfers(alice, "?from=2025-03-01&to=2025-03-31")
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].amount").value(1.00));
+        listTransfers(bob, "?from=2025-03-01&to=2025-03-31")
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].amount").value(9.00));
+        // A range plus another user's account is still nothing.
+        listTransfers(alice, "?accountId=" + bobsAccount + "&from=2025-03-01&to=2025-03-31")
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void aDateThatIsNotADateIsRejected() throws Exception {
+        listTransfers(alice, "?from=last-tuesday").andExpect(status().isBadRequest());
     }
 
     // ---- authentication ----
