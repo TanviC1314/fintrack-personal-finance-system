@@ -65,7 +65,10 @@ public class TransferController {
      * Optional from/to (inclusive ISO dates) narrow the list to transfers made in that range; a range the
      * wrong way round simply matches nothing.
      */
-    @Operation(summary = "List your transfers, newest first")
+    @Operation(summary = "List your transfers, newest first",
+            description = "Optional accountId matches either side of the transfer. Optional from/to are "
+                    + "inclusive dates (yyyy-MM-dd) on the transfer's own date, not on when it was recorded; "
+                    + "a range the wrong way round matches nothing.")
     @GetMapping
     public PageResponse<TransferResponse> list(
             @AuthenticationPrincipal AuthenticatedUser caller,

@@ -1689,7 +1689,7 @@
     },
     "/api/v1/transfers" : {
       "get" : {
-        "description" : "Optional accountId matches either side of the transfer. Optional from/to are inclusive dates (yyyy-MM-dd) on the transfer's own date; a range the wrong way round matches nothing.",
+        "description" : "Optional accountId matches either side of the transfer. Optional from/to are inclusive dates (yyyy-MM-dd) on the transfer's own date, not on when it was recorded; a range the wrong way round matches nothing.",
         "operationId" : "list",
         "parameters" : [ {
           "in" : "query",
