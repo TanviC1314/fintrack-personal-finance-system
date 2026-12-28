@@ -37,6 +37,8 @@ export const transactionsApi = {
     request<Page<Transaction>>('/transactions', { query: { ...filters } }),
   summary: (filters: TransactionSummaryFilters) =>
     request<TransactionSummary>('/transactions/summary', { query: { ...filters } }),
+  /** Descriptions the signed-in user has written before, most recently used first. */
+  descriptions: (limit?: number) => request<string[]>('/transactions/descriptions', { query: { limit } }),
   create: (body: CreateTransactionInput) => request<Transaction>('/transactions', { method: 'POST', body }),
   update: (id: string, body: UpdateTransactionInput) =>
     request<Transaction>(`/transactions/${id}`, { method: 'PUT', body }),

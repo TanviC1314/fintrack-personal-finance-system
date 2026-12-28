@@ -165,4 +165,76 @@ describe('TransactionForm', () => {
 
     expect(await screen.findByText('Insufficient funds in the account')).toBeInTheDocument()
   })
+
+  describe('past descriptions', () => {
+    const withDescriptions = (values: string[]) =>
+      fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+        if (init?.method === 'POST') return json({ id: 't1' }, 201)
+        if (String(url).includes('/transactions/descriptions')) return json(values)
+        return json([])
+      })
+
+    const suggestionValues = () =>
+      Array.from(document.querySelectorAll('#tx-description-options option')).map((option) =>
+        option.getAttribute('value'),
+      )
+
+    it('offers the descriptions this user has written before', async () => {
+      withDescriptions(['Weekly groceries', 'Morning coffee'])
+      renderForm()
+
+      await waitFor(() => expect(suggestionValues()).toEqual(['Weekly groceries', 'Morning coffee']))
+      expect(screen.getByLabelText('Description')).toHaveAttribute('list', 'tx-description-options')
+      expect(screen.getByText('Start typing to pick one you have used before')).toBeInTheDocument()
+    })
+
+    it('asks the server for them instead of guessing from the page', async () => {
+      withDescriptions(['Morning coffee'])
+      renderForm()
+
+      await waitFor(() => expect(suggestionValues()).toEqual(['Morning coffee']))
+      const asked = fetchMock.mock.calls.filter(([url, init]) => {
+        return String(url).includes('/transactions/descriptions') && init?.method !== 'POST'
+      })
+      expect(asked).toHaveLength(1)
+    })
+
+    it('leaves the field a plain text field when there is nothing to suggest', async () => {
+      withDescriptions([])
+      renderForm()
+
+      await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+      expect(screen.getByLabelText('Description')).not.toHaveAttribute('list')
+      expect(document.querySelector('#tx-description-options')).toBeNull()
+    })
+
+    it('still lets a description be typed when the suggestions cannot be loaded', async () => {
+      fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+        if (init?.method === 'POST') return json({ id: 't1' }, 201)
+        if (String(url).includes('/transactions/descriptions')) return json({ detail: 'nope' }, 500)
+        return json([])
+      })
+      const onDone = renderForm()
+
+      await userEvent.type(screen.getByLabelText('Amount'), '9.99')
+      await userEvent.type(screen.getByLabelText('Description'), 'Typed by hand')
+      await userEvent.click(screen.getByRole('button', { name: 'Add transaction' }))
+
+      await waitFor(() => expect(onDone).toHaveBeenCalled())
+      expect(postedBodies(fetchMock, '/transactions')[0].description).toBe('Typed by hand')
+    })
+
+    it('sends a chosen suggestion as the description', async () => {
+      withDescriptions(['Weekly groceries'])
+      const onDone = renderForm()
+
+      await waitFor(() => expect(suggestionValues()).toEqual(['Weekly groceries']))
+      await userEvent.type(screen.getByLabelText('Amount'), '30')
+      await userEvent.type(screen.getByLabelText('Description'), 'Weekly groceries')
+      await userEvent.click(screen.getByRole('button', { name: 'Add transaction' }))
+
+      await waitFor(() => expect(onDone).toHaveBeenCalled())
+      expect(postedBodies(fetchMock, '/transactions')[0].description).toBe('Weekly groceries')
+    })
+  })
 })

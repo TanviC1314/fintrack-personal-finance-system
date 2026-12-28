@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { categoriesApi } from '../../api/categories'
@@ -15,6 +15,9 @@ import { lastAccount } from '../../lib/lastAccount'
 import { parseMoney } from '../../lib/money'
 import { useRefreshMoneyData } from '../../lib/useRefreshMoneyData'
 import { NEW_CATEGORY, latestAllowedDate, todayIso, transactionSchema, type TransactionFormValues } from './schemas'
+
+/** The datalist the description field reads its suggestions from. */
+const DESCRIPTION_OPTIONS = 'tx-description-options'
 
 interface Props {
   accounts: Account[]
@@ -49,6 +52,15 @@ export function TransactionForm({ accounts, categories, transaction, onDone, onC
       description: transaction?.description ?? '',
     },
   })
+
+  // What this user has written before, offered as you type. An empty or failed answer simply means no
+  // suggestions: the field stays a plain text field, so a description can always be typed by hand.
+  const pastDescriptions = useQuery({
+    queryKey: ['transactions', 'descriptions'],
+    queryFn: () => transactionsApi.descriptions(),
+    staleTime: 60_000,
+  })
+  const suggestions = pastDescriptions.data ?? []
 
   const selectedCategory = useWatch({ control, name: 'categoryId' })
   const selectedAccountId = useWatch({ control, name: 'accountId' })
@@ -167,7 +179,23 @@ export function TransactionForm({ accounts, categories, transaction, onDone, onC
         <TextField id="tx-new-category" label="New category name" placeholder="e.g. Groceries" error={errors.newCategory?.message} {...register('newCategory')} />
       )}
 
-      <TextField id="tx-description" label="Description" placeholder="Optional" error={errors.description?.message} {...register('description')} />
+      <TextField
+        id="tx-description"
+        label="Description"
+        placeholder="Optional"
+        hint={suggestions.length > 0 ? 'Start typing to pick one you have used before' : undefined}
+        list={suggestions.length > 0 ? DESCRIPTION_OPTIONS : undefined}
+        autoComplete="off"
+        error={errors.description?.message}
+        {...register('description')}
+      />
+      {suggestions.length > 0 && (
+        <datalist id={DESCRIPTION_OPTIONS}>
+          {suggestions.map((text) => (
+            <option key={text} value={text} />
+          ))}
+        </datalist>
+      )}
 
       <div className="flex justify-end gap-2 pt-2">
         <Button variant="secondary" onClick={onCancel}>
