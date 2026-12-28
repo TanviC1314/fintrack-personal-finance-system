@@ -33,6 +33,24 @@ public interface TransactionRepository
     boolean existsByCategoryId(UUID categoryId);
 
     /**
+     * The descriptions the caller has written on their own income and expenses, each listed once and the
+     * most recently used first. Transfer legs are left out because their text is written by the transfer
+     * rather than typed by the user, and reversed transactions are left out so undone wording is not
+     * offered back. Pass a {@link Pageable} to limit how many come back.
+     */
+    @Query("""
+            select t.description
+            from Transaction t
+            where t.account.userId = :userId and t.reversedAt is null
+              and t.description is not null
+              and t.type in (com.fintrack.transaction.entity.TransactionType.INCOME,
+                             com.fintrack.transaction.entity.TransactionType.EXPENSE)
+            group by t.description
+            order by max(t.transactionDate) desc, max(t.createdAt) desc
+            """)
+    List<String> findRecentDescriptions(@Param("userId") UUID userId, Pageable pageable);
+
+    /**
      * Returns only the account id, without loading the transaction. Callers use it to lock the account
      * first and then load the transaction, so the state they act on cannot be stale.
      */

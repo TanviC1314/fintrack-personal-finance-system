@@ -74,7 +74,7 @@ class OpenApiIntegrationTest {
     void everyEndpointIsDocumentedWithASummaryAndATag() throws Exception {
         List<JsonNode> operations = operations(fetchSpec());
 
-        assertThat(operations).hasSize(30);
+        assertThat(operations).hasSize(31);
         for (JsonNode operation : operations) {
             String name = operation.get("_method").asText() + " " + operation.get("_path").asText();
             assertThat(operation.path("summary").asText()).as("summary of %s", name).isNotBlank();

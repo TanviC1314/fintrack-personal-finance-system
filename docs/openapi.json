@@ -1507,6 +1507,38 @@
         "tags" : [ "Transactions" ]
       }
     },
+    "/api/v1/transactions/descriptions" : {
+      "get" : {
+        "operationId" : "descriptions",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "default" : 10,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "type" : "string"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Descriptions the caller has used before, newest first",
+        "tags" : [ "Transactions" ]
+      }
+    },
     "/api/v1/transactions/summary" : {
       "get" : {
         "operationId" : "summary",

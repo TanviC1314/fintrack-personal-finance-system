@@ -16,6 +16,7 @@ import jakarta.validation.Valid;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -100,6 +101,19 @@ public class TransactionController {
         TransactionFilter filter = new TransactionFilter(
                 accountId, type, categoryId, uncategorized, from, to, includeReversed, q, minAmount, maxAmount);
         return transactionService.summarise(caller.id(), filter);
+    }
+
+    /**
+     * The descriptions the caller has already written, each listed once and the most recently used first,
+     * so a client can offer them while a description is being typed. Transfer legs are left out, since
+     * their text is written by the transfer rather than typed. limit: how many at most (1-25, default 10).
+     */
+    @Operation(summary = "Descriptions the caller has used before, newest first")
+    @GetMapping("/descriptions")
+    public List<String> descriptions(
+            @AuthenticationPrincipal AuthenticatedUser caller,
+            @RequestParam(defaultValue = "10") int limit) {
+        return transactionService.recentDescriptions(caller.id(), Math.min(Math.max(limit, 1), 25));
     }
 
     @Operation(summary = "Get one transaction")

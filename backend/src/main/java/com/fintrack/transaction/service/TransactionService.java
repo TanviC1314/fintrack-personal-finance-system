@@ -87,6 +87,16 @@ public class TransactionService {
         return saved;
     }
 
+    /**
+     * The descriptions the caller has used before, most recently used first, so a client can offer them
+     * while a description is being typed. Only the caller's own transactions are read, so one user's
+     * wording can never be suggested to another.
+     */
+    @Transactional(readOnly = true)
+    public List<String> recentDescriptions(UUID userId, int limit) {
+        return transactionRepository.findRecentDescriptions(userId, PageRequest.of(0, limit));
+    }
+
     @Transactional(readOnly = true)
     public Transaction get(UUID userId, UUID transactionId) {
         return transactionRepository.findByIdAndAccountUserId(transactionId, userId)
