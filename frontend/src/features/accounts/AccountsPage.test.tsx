@@ -196,4 +196,27 @@ describe('AccountsPage', () => {
 
     expect(await within(dialog).findByText(/already have an active account/)).toBeInTheDocument()
   })
+
+  it('shows the net change from opening balance when it differs', async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes('/balance-history')) return json({ currency: 'EUR', points: [] })
+      return json([current])
+    })
+    renderPage()
+
+    await screen.findByRole('link', { name: 'Current' })
+    expect(screen.getByLabelText('Up €150.50 from opening')).toBeInTheDocument()
+  })
+
+  it('hides the opening-balance diff when current equals opening', async () => {
+    const flat = { ...current, currentBalance: 100, openingBalance: 100 }
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes('/balance-history')) return json({ currency: 'EUR', points: [] })
+      return json([flat])
+    })
+    renderPage()
+
+    await screen.findByRole('link', { name: 'Current' })
+    expect(screen.queryByLabelText(/from opening/)).not.toBeInTheDocument()
+  })
 })

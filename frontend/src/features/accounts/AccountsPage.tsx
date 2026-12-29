@@ -55,9 +55,20 @@ function AccountRow({ account, onRename, onArchive }: { account: Account; onRena
       </div>
       <div className="flex items-center gap-4">
         {!archived && <AccountSparkline accountId={account.id} />}
-        <p className={`text-lg font-semibold tabular-nums ${archived ? 'text-slate-400' : 'text-slate-900'}`}>
-          {formatMoney(account.currentBalance, account.currency)}
-        </p>
+        <div className="text-right">
+          <p className={`text-lg font-semibold tabular-nums ${archived ? 'text-slate-400' : 'text-slate-900'}`}>
+            {formatMoney(account.currentBalance, account.currency)}
+          </p>
+          {!archived && account.currentBalance !== account.openingBalance && (
+            <p
+              className={`text-xs tabular-nums ${account.currentBalance > account.openingBalance ? 'text-emerald-600' : 'text-red-600'}`}
+              aria-label={`${account.currentBalance > account.openingBalance ? 'Up' : 'Down'} ${formatMoney(Math.abs(account.currentBalance - account.openingBalance), account.currency)} from opening`}
+            >
+              {account.currentBalance > account.openingBalance ? '+' : ''}
+              {formatMoney(account.currentBalance - account.openingBalance, account.currency)}
+            </p>
+          )}
+        </div>
         {!archived && (
           <div className="flex gap-1">
             <Button variant="ghost" aria-label={`Rename ${account.name}`} onClick={onRename}>
