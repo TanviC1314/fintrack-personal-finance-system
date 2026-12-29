@@ -42,10 +42,16 @@ public class CategoryController {
                 .body(CategoryResponse.from(category));
     }
 
-    @Operation(summary = "List your categories")
+    /**
+     * Your categories, sorted by name, each with how many of your transactions and budgets use it, so a
+     * client can show which categories can still be deleted.
+     */
+    @Operation(summary = "List your categories, with how much uses each one")
     @GetMapping
     public List<CategoryResponse> list(@AuthenticationPrincipal AuthenticatedUser caller) {
-        return categoryService.list(caller.id()).stream().map(CategoryResponse::from).toList();
+        return categoryService.listWithUsage(caller.id()).stream()
+                .map(row -> CategoryResponse.from(row.category(), row.transactionCount(), row.budgetCount()))
+                .toList();
     }
 
     @Operation(summary = "Rename a category")

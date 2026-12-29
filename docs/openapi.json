@@ -139,6 +139,10 @@
       },
       "CategoryResponse" : {
         "properties" : {
+          "budgetCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
           "createdAt" : {
             "format" : "date-time",
             "type" : "string"
@@ -149,6 +153,10 @@
           },
           "name" : {
             "type" : "string"
+          },
+          "transactionCount" : {
+            "format" : "int64",
+            "type" : "integer"
           }
         },
         "type" : "object"
@@ -1178,7 +1186,7 @@
             "description" : "OK"
           }
         },
-        "summary" : "List your categories",
+        "summary" : "List your categories, with how much uses each one",
         "tags" : [ "Categories" ]
       },
       "post" : {

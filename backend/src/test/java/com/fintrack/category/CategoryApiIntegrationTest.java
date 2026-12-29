@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fintrack.support.PostgresTestContainerConfig;
+import com.fintrack.support.TestApi;
 import com.fintrack.support.TestUsers;
 import com.fintrack.support.TestUsers.Session;
 import java.util.UUID;
@@ -37,14 +38,25 @@ class CategoryApiIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    private TestApi api;
     private Session alice;
     private Session bob;
 
     @BeforeEach
     void setUp() throws Exception {
         TestUsers users = new TestUsers(mockMvc, objectMapper);
+        api = new TestApi(mockMvc, objectMapper);
         alice = users.registerAndLogin("Alice");
         bob = users.registerAndLogin("Bob");
+    }
+
+    private ResultActions createBudget(Session as, UUID categoryId, String month, String amount) throws Exception {
+        return mockMvc.perform(post("/api/v1/budgets")
+                .header(HttpHeaders.AUTHORIZATION, as.authorization())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"categoryId":"%s","month":"%s","currency":"EUR","amount":%s}
+                        """.formatted(categoryId, month, amount)));
     }
 
     private ResultActions create(Session as, String name) throws Exception {
@@ -142,6 +154,71 @@ class CategoryApiIntegrationTest {
 
         list(alice).andExpect(jsonPath("$[0].name").value("Private"));
         assertThat(list(bob).andReturn().getResponse().getContentAsString()).isEqualTo("[]");
+    }
+
+    @Test
+    void theListingSaysHowManyTransactionsAndBudgetsUseEachCategory() throws Exception {
+        UUID account = api.createAccount(alice, "Current", "500.00");
+        UUID food = api.categoryId(alice, "Food");
+        api.createTransaction(alice, account, "EXPENSE", "12.00", "Food", "2026-03-04");
+        api.createTransaction(alice, account, "EXPENSE", "8.50", "Food", "2026-03-05");
+        createBudget(alice, food, "2026-03", "200.00").andExpect(status().isCreated());
+        createBudget(alice, food, "2026-04", "150.00").andExpect(status().isCreated());
+        api.categoryId(alice, "Unused");
+
+        list(alice)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].name").value("Food"))
+                .andExpect(jsonPath("$[0].transactionCount").value(2))
+                .andExpect(jsonPath("$[0].budgetCount").value(2))
+                .andExpect(jsonPath("$[1].name").value("Unused"))
+                .andExpect(jsonPath("$[1].transactionCount").value(0))
+                .andExpect(jsonPath("$[1].budgetCount").value(0));
+    }
+
+    @Test
+    void aReversedTransactionStillCountsBecauseItStillStopsTheCategoryBeingDeleted() throws Exception {
+        UUID account = api.createAccount(alice, "Current", "500.00");
+        UUID spent = api.createTransaction(alice, account, "EXPENSE", "20.00", "Food", "2026-03-04");
+
+        mockMvc.perform(delete("/api/v1/transactions/" + spent)
+                        .header(HttpHeaders.AUTHORIZATION, alice.authorization()))
+                .andExpect(status().isNoContent());
+
+        list(alice).andExpect(jsonPath("$[0].transactionCount").value(1));
+        mockMvc.perform(delete("/api/v1/categories/" + api.categoryId(alice, "Food"))
+                        .header(HttpHeaders.AUTHORIZATION, alice.authorization()))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void theCountsCoverOnlyTheCallersOwnTransactionsAndBudgets() throws Exception {
+        UUID aliceAccount = api.createAccount(alice, "Alice current", "500.00");
+        UUID bobAccount = api.createAccount(bob, "Bob current", "500.00");
+        api.createTransaction(alice, aliceAccount, "EXPENSE", "10.00", "Travel", "2026-03-04");
+        api.createTransaction(bob, bobAccount, "EXPENSE", "99.00", "Travel", "2026-03-04");
+        createBudget(bob, api.categoryId(bob, "Travel"), "2026-03", "300.00").andExpect(status().isCreated());
+
+        list(alice)
+                .andExpect(jsonPath("$[0].name").value("Travel"))
+                .andExpect(jsonPath("$[0].transactionCount").value(1))
+                .andExpect(jsonPath("$[0].budgetCount").value(0));
+        list(bob)
+                .andExpect(jsonPath("$[0].transactionCount").value(1))
+                .andExpect(jsonPath("$[0].budgetCount").value(1));
+    }
+
+    @Test
+    void aCategoryWithNothingPointingAtItCanStillBeDeleted() throws Exception {
+        UUID account = api.createAccount(alice, "Current", "500.00");
+        api.createTransaction(alice, account, "EXPENSE", "10.00", "Food", "2026-03-04");
+        UUID unused = createdId(alice, "Unused");
+
+        list(alice).andExpect(jsonPath("$[1].transactionCount").value(0));
+        mockMvc.perform(delete("/api/v1/categories/" + unused)
+                        .header(HttpHeaders.AUTHORIZATION, alice.authorization()))
+                .andExpect(status().isNoContent());
     }
 
     @Test

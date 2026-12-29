@@ -1,5 +1,6 @@
 package com.fintrack.transaction.repository;
 
+import com.fintrack.common.dto.CategoryUseCount;
 import com.fintrack.transaction.entity.Transaction;
 import com.fintrack.transaction.entity.TransactionType;
 import java.math.BigDecimal;
@@ -31,6 +32,21 @@ public interface TransactionRepository
     Page<Transaction> findAll(Specification<Transaction> spec, Pageable pageable);
 
     boolean existsByCategoryId(UUID categoryId);
+
+    /**
+     * How many of the caller's own transactions point at each of the given categories. Reversed
+     * transactions and transfer legs are counted too, because they are history that still names the
+     * category and still stops it from being deleted. The owner condition comes from the account, as
+     * everywhere else, so another user's rows can never be counted.
+     */
+    @Query("""
+            select new com.fintrack.common.dto.CategoryUseCount(t.categoryId, count(t))
+            from Transaction t
+            where t.account.userId = :userId and t.categoryId in :categoryIds
+            group by t.categoryId
+            """)
+    List<CategoryUseCount> countByCategoryIds(@Param("userId") UUID userId,
+                                              @Param("categoryIds") Collection<UUID> categoryIds);
 
     /**
      * The descriptions the caller has written on their own income and expenses, each listed once and the
