@@ -10,7 +10,10 @@ const budget = (overrides = {}) => ({
   id: 'b1', categoryId: 'c1', categoryName: 'Groceries', month: '2025-03', currency: 'EUR',
   amount: 200, spent: 150.5, remaining: 49.5, utilisationPercent: 75.3, exceeded: false, ...overrides,
 })
-const categories = [{ id: 'c1', name: 'Groceries', createdAt: '' }, { id: 'c2', name: 'Travel', createdAt: '' }]
+const categories = [
+  { id: 'c1', name: 'Groceries', createdAt: '', transactionCount: 0, budgetCount: 1 },
+  { id: 'c2', name: 'Travel', createdAt: '', transactionCount: 0, budgetCount: 0 },
+]
 const spendingReport = (entries: unknown[] = []) => ({
   currency: 'EUR', month: currentMonth(), totalSpent: 0, previousMonth: shiftMonth(currentMonth(), -1), categories: entries,
 })

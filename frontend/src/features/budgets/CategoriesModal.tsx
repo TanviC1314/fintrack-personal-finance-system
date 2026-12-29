@@ -15,6 +15,19 @@ import { useToast } from '../../components/ui/Toast'
 import { useRefreshMoneyData } from '../../lib/useRefreshMoneyData'
 import { categoryNameSchema, type CategoryNameForm } from './schemas'
 
+const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
+
+/**
+ * What points at this category, or null when nothing does. These are the same two counts the server
+ * refuses a delete for, so a category described as used here is one the server will not let go.
+ */
+function describeUsage({ transactionCount, budgetCount }: Category): string | null {
+  const parts = []
+  if (transactionCount > 0) parts.push(plural(transactionCount, 'transaction'))
+  if (budgetCount > 0) parts.push(plural(budgetCount, 'budget'))
+  return parts.length === 0 ? null : parts.join(' and ')
+}
+
 function CategoryRow({ category, onChanged }: { category: Category; onChanged: () => void }) {
   const toast = useToast()
   const [editing, setEditing] = useState(false)
@@ -64,14 +77,25 @@ function CategoryRow({ category, onChanged }: { category: Category; onChanged: (
       </li>
     )
   }
+  const usage = describeUsage(category)
   return (
     <li className="flex items-center justify-between gap-2 py-2">
-      <span className="truncate text-sm text-slate-800">{category.name}</span>
+      <span className="min-w-0">
+        <span className="block truncate text-sm text-slate-800">{category.name}</span>
+        <span className="block text-xs text-slate-500">{usage ?? 'Not used yet'}</span>
+      </span>
       <span className="flex shrink-0">
         <Button variant="ghost" aria-label={`Rename ${category.name}`} onClick={() => setEditing(true)}>
           <Pencil className="h-4 w-4" aria-hidden="true" />
         </Button>
-        <Button variant="ghost" aria-label={`Delete ${category.name}`} loading={remove.isPending} onClick={() => remove.mutate()}>
+        <Button
+          variant="ghost"
+          aria-label={`Delete ${category.name}`}
+          title={usage ? `Used by ${usage.toLowerCase()}, so it cannot be deleted` : undefined}
+          disabled={usage !== null}
+          loading={remove.isPending}
+          onClick={() => remove.mutate()}
+        >
           <Trash2 className="h-4 w-4" aria-hidden="true" />
         </Button>
       </span>

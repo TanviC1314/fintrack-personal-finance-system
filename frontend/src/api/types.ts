@@ -101,6 +101,10 @@ export interface Category {
   id: string
   name: string
   createdAt: string
+  /** How many of your transactions use this category; reversed ones and transfer legs are counted too. */
+  transactionCount: number
+  /** How many of your budgets, in any month, use this category. */
+  budgetCount: number
 }
 
 export interface Transfer {

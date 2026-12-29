@@ -10,7 +10,9 @@ import { latestAllowedDate } from './schemas'
 const accounts: Account[] = [
   { id: 'a1', name: 'Current', type: 'CURRENT', currency: 'EUR', openingBalance: 0, currentBalance: 100, status: 'ACTIVE', createdAt: '2025-01-01T00:00:00Z' },
 ]
-const categories: Category[] = [{ id: 'c1', name: 'Food', createdAt: '2025-01-01T00:00:00Z' }]
+const categories: Category[] = [
+  { id: 'c1', name: 'Food', createdAt: '2025-01-01T00:00:00Z', transactionCount: 4, budgetCount: 1 },
+]
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
