@@ -9,7 +9,7 @@ import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States'
-import { currentMonth, formatMonth, shiftMonth } from '../../lib/format'
+import { currentMonth, formatMoney, formatMonth, shiftMonth } from '../../lib/format'
 import { moneyInputValue } from '../../lib/money'
 import type { UnbudgetedCategory } from '../../lib/unbudgeted'
 import { BudgetCard } from './BudgetCard'
@@ -104,11 +104,26 @@ export default function BudgetsPage() {
             />
           )
         ) : (
-          <ul className="-my-4 divide-y divide-slate-100">
-            {budgets.data.map((b) => (
-              <BudgetCard key={b.id} budget={b} onEdit={() => setEditing(b)} />
-            ))}
-          </ul>
+          <>
+            <ul className="-my-4 divide-y divide-slate-100">
+              {budgets.data.map((b) => (
+                <BudgetCard key={b.id} budget={b} onEdit={() => setEditing(b)} />
+              ))}
+            </ul>
+            {budgets.data.length > 1 && (() => {
+              const currency = budgets.data[0]?.currency ?? 'EUR'
+              const totalAmount = budgets.data.reduce((s, b) => s + b.amount, 0)
+              const totalSpent = budgets.data.reduce((s, b) => s + b.spent, 0)
+              return (
+                <p className="mt-4 border-t border-slate-100 pt-3 text-right text-sm text-slate-500" aria-label="Budget totals">
+                  <span className="font-medium text-slate-700">{formatMoney(totalSpent, currency)}</span>
+                  {' spent of '}
+                  <span className="font-medium text-slate-700">{formatMoney(totalAmount, currency)}</span>
+                  {' budgeted across all'}
+                </p>
+              )
+            })()}
+          </>
         )}
       </Card>
 

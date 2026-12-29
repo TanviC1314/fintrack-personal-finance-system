@@ -241,4 +241,24 @@ describe('BudgetsPage', () => {
 
     expect(await within(dialog).findByText(/already exists/)).toBeInTheDocument()
   })
+
+  it('shows totals across all budgets when there is more than one', async () => {
+    budgets = [
+      budget({ id: 'b1', categoryName: 'Groceries', amount: 200, spent: 150.5 }),
+      budget({ id: 'b2', categoryName: 'Travel', amount: 100, spent: 60 }),
+    ]
+
+    renderPage()
+
+    expect(await screen.findByLabelText('Budget totals')).toBeInTheDocument()
+    expect(screen.getByLabelText('Budget totals')).toHaveTextContent(/€210\.50/)
+    expect(screen.getByLabelText('Budget totals')).toHaveTextContent(/€300\.00/)
+  })
+
+  it('hides the totals row when there is only one budget', async () => {
+    renderPage()
+    await screen.findByText('Groceries')
+
+    expect(screen.queryByLabelText('Budget totals')).not.toBeInTheDocument()
+  })
 })
