@@ -243,4 +243,30 @@ describe('TransfersPage date range filter', () => {
     })
     expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument()
   })
+
+  it('filters to this month when the quick button is clicked', async () => {
+    const fetchMock = renderPage()
+    await screen.findByText('Rainy day', { exact: false })
+
+    await userEvent.click(screen.getByRole('button', { name: 'This month' }))
+
+    await waitFor(() => {
+      const last = transferCalls(fetchMock).at(-1) ?? ''
+      expect(last).toMatch(/from=\d{4}-\d{2}-01/)
+      expect(last).toMatch(/to=\d{4}-\d{2}-\d{2}/)
+    })
+  })
+
+  it('filters to last month when the quick button is clicked', async () => {
+    const fetchMock = renderPage()
+    await screen.findByText('Rainy day', { exact: false })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Last month' }))
+
+    await waitFor(() => {
+      const last = transferCalls(fetchMock).at(-1) ?? ''
+      expect(last).toMatch(/from=\d{4}-\d{2}-01/)
+      expect(last).toMatch(/to=\d{4}-\d{2}-\d{2}/)
+    })
+  })
 })

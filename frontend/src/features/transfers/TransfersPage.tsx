@@ -12,7 +12,7 @@ import { Pagination } from '../../components/ui/Pagination'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States'
 import { useToast } from '../../components/ui/Toast'
 import { downloadCsv, transfersToCsv } from '../../lib/csvExport'
-import { formatDate, formatMoney } from '../../lib/format'
+import { currentMonth, formatDate, formatMoney, monthRange, shiftMonth } from '../../lib/format'
 import { TransferForm } from './TransferForm'
 
 const PAGE_SIZE = 10
@@ -51,6 +51,7 @@ export default function TransfersPage() {
   }
   const filterByAccount = (next: string) => setFilter({ accountId: next })
   const clearFilters = () => setParams(new URLSearchParams())
+  const filterByMonth = (month: string) => { const r = monthRange(month); setFilter({ from: r.from, to: r.to }) }
   const goToPage = (target: number) => {
     const query = new URLSearchParams(params)
     if (target === 0) query.delete('page')
@@ -113,6 +114,8 @@ export default function TransfersPage() {
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
             <h2 className="text-sm font-semibold text-slate-800">History</h2>
             <div className="flex flex-wrap items-center gap-3">
+              <Button variant="ghost" onClick={() => filterByMonth(currentMonth())}>This month</Button>
+              <Button variant="ghost" onClick={() => filterByMonth(shiftMonth(currentMonth(), -1))}>Last month</Button>
               {(accounts.data?.length ?? 0) > 1 && (
                 <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
                   Account
