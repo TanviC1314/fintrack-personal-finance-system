@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, Download, Pencil, Plus, Undo2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Copy, Download, Pencil, Plus, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { accountsApi } from '../../api/accounts'
@@ -255,6 +255,14 @@ export default function TransactionsPage() {
                                   <Button variant="ghost" aria-label={`Edit transaction ${t.description ?? t.categoryName ?? t.id}`} onClick={() => setEditing(t)}>
                                     <Pencil className="h-4 w-4" aria-hidden="true" />
                                   </Button>
+                                  <Link
+                                    to={`/transactions/new?duplicate=${t.id}`}
+                                    aria-label={`Copy transaction ${t.description ?? t.categoryName ?? t.id}`}
+                                    title="Copy this transaction"
+                                    className="inline-flex items-center rounded-lg px-4 py-2 align-middle text-slate-600 transition hover:bg-slate-100"
+                                  >
+                                    <Copy className="h-4 w-4" aria-hidden="true" />
+                                  </Link>
                                   <Button variant="ghost" aria-label={`Reverse transaction ${t.description ?? t.categoryName ?? t.id}`} onClick={() => setReversing(t)}>
                                     <Undo2 className="h-4 w-4" aria-hidden="true" />
                                   </Button>

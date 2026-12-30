@@ -312,4 +312,23 @@ describe('TransactionsPage', () => {
     expect(await screen.findByText('We could not load this')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
+
+  it('offers a copy link on money in and out, pointing the add form at that transaction', async () => {
+    renderPage()
+    await screen.findByText('Lunch')
+
+    const lunchRow = screen.getByText('Lunch').closest('tr')!
+    expect(within(lunchRow).getByRole('link', { name: /Copy transaction/ })).toHaveAttribute(
+      'href',
+      '/transactions/new?duplicate=t1',
+    )
+    const salaryRow = screen.getByText('Salary').closest('tr')!
+    expect(within(salaryRow).getByRole('link', { name: /Copy transaction/ })).toHaveAttribute(
+      'href',
+      '/transactions/new?duplicate=t2',
+    )
+    // a transfer leg belongs to its transfer, and a reversed entry was undone: neither can be copied
+    expect(within(screen.getByText('Transfer to Savings').closest('tr')!).queryByRole('link')).toBeNull()
+    expect(within(screen.getByText('Mistake').closest('tr')!).queryByRole('link')).toBeNull()
+  })
 })
