@@ -37,6 +37,8 @@ export const transactionsApi = {
     request<Page<Transaction>>('/transactions', { query: { ...filters } }),
   summary: (filters: TransactionSummaryFilters) =>
     request<TransactionSummary>('/transactions/summary', { query: { ...filters } }),
+  /** One transaction of the caller's own; another user's id answers 404, as everywhere else. */
+  get: (id: string) => request<Transaction>(`/transactions/${id}`),
   /** Descriptions the signed-in user has written before, most recently used first. */
   descriptions: (limit?: number) => request<string[]>('/transactions/descriptions', { query: { limit } }),
   create: (body: CreateTransactionInput) => request<Transaction>('/transactions', { method: 'POST', body }),

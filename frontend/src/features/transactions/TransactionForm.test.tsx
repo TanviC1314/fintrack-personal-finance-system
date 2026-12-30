@@ -2,10 +2,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Account, Category } from '../../api/types'
+import type { Account, Category, Transaction } from '../../api/types'
 import { ToastProvider } from '../../components/ui/Toast'
 import { TransactionForm } from './TransactionForm'
-import { latestAllowedDate } from './schemas'
+import { latestAllowedDate, todayIso } from './schemas'
 
 const accounts: Account[] = [
   { id: 'a1', name: 'Current', type: 'CURRENT', currency: 'EUR', openingBalance: 0, currentBalance: 100, status: 'ACTIVE', createdAt: '2025-01-01T00:00:00Z' },
@@ -23,15 +23,29 @@ const twoAccounts: Account[] = [
   { id: 'a2', name: 'Savings', type: 'SAVINGS', currency: 'EUR', openingBalance: 0, currentBalance: 500, status: 'ACTIVE', createdAt: '2025-01-01T00:00:00Z' },
 ]
 
-function renderForm(onDone = vi.fn(), formAccounts: Account[] = accounts) {
+function renderForm(onDone = vi.fn(), formAccounts: Account[] = accounts, template?: Transaction) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ToastProvider>
-        <TransactionForm accounts={formAccounts} categories={categories} onDone={onDone} onCancel={vi.fn()} />
+        <TransactionForm accounts={formAccounts} categories={categories} template={template} onDone={onDone} onCancel={vi.fn()} />
       </ToastProvider>
     </QueryClientProvider>,
   )
   return onDone
+}
+
+const original: Transaction = {
+  id: 't-original',
+  accountId: 'a2',
+  type: 'EXPENSE',
+  amount: 42.75,
+  categoryId: 'c1',
+  categoryName: 'Food',
+  description: 'Weekly shop',
+  transactionDate: '2025-02-03',
+  reversedAt: null,
+  createdAt: '2025-02-03T10:00:00Z',
+  updatedAt: '2025-02-03T10:00:00Z',
 }
 
 const postedBodies = (fetchMock: ReturnType<typeof vi.fn>, urlPart: string) =>
@@ -237,6 +251,51 @@ describe('TransactionForm', () => {
 
       await waitFor(() => expect(onDone).toHaveBeenCalled())
       expect(postedBodies(fetchMock, '/transactions')[0].description).toBe('Weekly groceries')
+    })
+  })
+
+  describe('copying a transaction', () => {
+    it('starts from the original but dated today, and saves it as a new transaction', async () => {
+      fetchMock.mockImplementation(async (_url: string, init?: RequestInit) =>
+        init?.method === 'POST' ? json({ id: 't2' }, 201) : json([]),
+      )
+      const onDone = renderForm(vi.fn(), twoAccounts, original)
+
+      expect(screen.getByLabelText('Amount')).toHaveValue('42.75')
+      expect(screen.getByLabelText('Account')).toHaveValue('a2')
+      expect(screen.getByLabelText('Category')).toHaveValue('c1')
+      expect(screen.getByLabelText('Description')).toHaveValue('Weekly shop')
+      expect(screen.getByLabelText('Date')).toHaveValue(todayIso())
+
+      await userEvent.click(screen.getByRole('button', { name: 'Add transaction' }))
+
+      await waitFor(() => expect(onDone).toHaveBeenCalled())
+      const [body] = postedBodies(fetchMock, '/transactions')
+      expect(body).toMatchObject({
+        accountId: 'a2',
+        type: 'EXPENSE',
+        amount: 42.75,
+        categoryId: 'c1',
+        description: 'Weekly shop',
+        transactionDate: todayIso(),
+      })
+      // a copy is a new entry: nothing is sent to the original
+      expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(0)
+    })
+
+    it('copies the type of money coming in as well', () => {
+      renderForm(vi.fn(), twoAccounts, { ...original, type: 'INCOME' })
+
+      expect(screen.getByLabelText('Income')).toBeChecked()
+    })
+
+    it('leaves an account or category the user no longer has for them to choose', () => {
+      renderForm(vi.fn(), accounts, { ...original, accountId: 'gone', categoryId: 'also-gone' })
+
+      expect(screen.getByLabelText('Account')).toHaveValue('a1')
+      expect(screen.getByLabelText('Category')).toHaveValue('')
+      // the rest of the copy is still there
+      expect(screen.getByLabelText('Amount')).toHaveValue('42.75')
     })
   })
 })

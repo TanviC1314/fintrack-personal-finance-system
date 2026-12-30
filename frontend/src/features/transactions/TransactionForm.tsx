@@ -16,6 +16,11 @@ import { parseMoney } from '../../lib/money'
 import { useRefreshMoneyData } from '../../lib/useRefreshMoneyData'
 import { NEW_CATEGORY, latestAllowedDate, todayIso, transactionSchema, type TransactionFormValues } from './schemas'
 
+/** An id is only worth filling in while the account or category it names is still one of the user's own. */
+function stillThere(options: { id: string }[], id: string | null | undefined): string | undefined {
+  return id && options.some((option) => option.id === id) ? id : undefined
+}
+
 /** The datalist the description field reads its suggestions from. */
 const DESCRIPTION_OPTIONS = 'tx-description-options'
 
@@ -24,14 +29,22 @@ interface Props {
   categories: Category[]
   /** When given, the form edits this transaction; its type and account cannot change. */
   transaction?: Transaction
+  /**
+   * When given (and nothing is being edited), the form opens as a copy of this transaction: the same
+   * type, account, amount, category and wording, but dated today, because a copy is a new entry and
+   * not the old one moved. An account or category the user no longer has is left for them to choose.
+   */
+  template?: Transaction
   onDone: () => void
   onCancel: () => void
 }
 
-export function TransactionForm({ accounts, categories, transaction, onDone, onCancel }: Props) {
+export function TransactionForm({ accounts, categories, transaction, template, onDone, onCancel }: Props) {
   const toast = useToast()
   const refresh = useRefreshMoneyData()
   const editing = transaction !== undefined
+  // What the fields start from: the transaction being edited, or the one being copied.
+  const source = transaction ?? (editing ? undefined : template)
   const [formError, setFormError] = useState<string | null>(null)
 
   const {
@@ -43,13 +56,14 @@ export function TransactionForm({ accounts, categories, transaction, onDone, onC
   } = useForm<TransactionFormValues>({
     resolver: zodResolver(transactionSchema),
     defaultValues: {
-      type: transaction ? (transaction.type === 'INCOME' ? 'INCOME' : 'EXPENSE') : 'EXPENSE',
-      accountId: transaction?.accountId ?? lastAccount.pick(accounts),
-      amount: transaction ? String(transaction.amount) : '',
+      type: source ? (source.type === 'INCOME' ? 'INCOME' : 'EXPENSE') : 'EXPENSE',
+      accountId: transaction?.accountId ?? stillThere(accounts, template?.accountId) ?? lastAccount.pick(accounts),
+      amount: source ? String(source.amount) : '',
+      // a copy is a new entry, so it starts today rather than on the day the original was recorded
       transactionDate: transaction?.transactionDate ?? todayIso(),
-      categoryId: transaction?.categoryId ?? '',
+      categoryId: transaction?.categoryId ?? stillThere(categories, template?.categoryId) ?? '',
       newCategory: '',
-      description: transaction?.description ?? '',
+      description: source?.description ?? '',
     },
   })
 
