@@ -112,7 +112,14 @@ export default function TransfersPage() {
 
         <section className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200 lg:col-span-3" aria-label="Transfer history">
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
-            <h2 className="text-sm font-semibold text-slate-800">History</h2>
+            <h2 className="text-sm font-semibold text-slate-800">
+              History
+              {transfers.isSuccess && transfers.data.totalElements > 0 && (
+                <span className="ml-2 text-xs font-normal text-slate-400">
+                  {transfers.data.totalElements} {transfers.data.totalElements === 1 ? 'transfer' : 'transfers'}
+                </span>
+              )}
+            </h2>
             <div className="flex flex-wrap items-center gap-3">
               <Button variant="ghost" onClick={() => filterByMonth(currentMonth())}>This month</Button>
               <Button variant="ghost" onClick={() => filterByMonth(shiftMonth(currentMonth(), -1))}>Last month</Button>

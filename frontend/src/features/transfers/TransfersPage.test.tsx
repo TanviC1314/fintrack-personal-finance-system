@@ -257,6 +257,12 @@ describe('TransfersPage date range filter', () => {
     })
   })
 
+  it('shows the total number of transfers in the history header', async () => {
+    renderPage(undefined, [transfer, { ...transfer, id: 't2', description: 'Emergency fund' }])
+    await screen.findByText('Rainy day', { exact: false })
+    expect(await screen.findByText('2 transfers')).toBeInTheDocument()
+  })
+
   it('filters to last month when the quick button is clicked', async () => {
     const fetchMock = renderPage()
     await screen.findByText('Rainy day', { exact: false })
