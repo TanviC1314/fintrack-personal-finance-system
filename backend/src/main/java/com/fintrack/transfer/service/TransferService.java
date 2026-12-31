@@ -21,6 +21,7 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -45,6 +46,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class TransferService {
 
     private static final int MAX_KEY_LENGTH = 100;
+    /** The longest description a transfer can have, so a longer search term can never match anything. */
+    private static final int MAX_SEARCH_LENGTH = 255;
     private static final Pattern PRINTABLE_ASCII = Pattern.compile("[\\x21-\\x7E]+");
     private static final String IDEMPOTENCY_CONSTRAINT = "uq_transfers_user_idempotency_key";
 
@@ -118,11 +121,13 @@ public class TransferService {
     }
 
     /**
-     * The caller's transfers, newest first, optionally only those into or out of one account. The order
-     * is fixed (a client-supplied sort is ignored) and ends in the id so pages never repeat or skip rows.
+     * The caller's transfers, newest first, optionally only those into or out of one account, made in a
+     * date range, or whose description contains {@code text}. The order is fixed (a client-supplied sort
+     * is ignored) and ends in the id so pages never repeat or skip rows.
      */
     @Transactional(readOnly = true)
-    public Page<Transfer> list(UUID userId, UUID accountId, LocalDate from, LocalDate to, Pageable pageable) {
+    public Page<Transfer> list(UUID userId, UUID accountId, LocalDate from, LocalDate to, String text,
+            Pageable pageable) {
         // The owner condition comes first and every filter is added with and(), so no filter can ever
         // widen what a caller sees beyond their own transfers.
         Specification<Transfer> spec = (root, query, cb) -> cb.equal(root.get("userId"), userId);
@@ -138,9 +143,26 @@ public class TransferService {
         if (to != null) {
             spec = spec.and((root, query, cb) -> cb.lessThanOrEqualTo(root.get("transferDate"), to));
         }
+        // Case-insensitive, matching anywhere in the description. A transfer with no description simply
+        // does not match, which is what "find the one about rent" means.
+        if (text != null && !text.isBlank()) {
+            String pattern = "%" + escapeLike(trimmed(text).toLowerCase(Locale.ROOT)) + "%";
+            spec = spec.and((root, query, cb) -> cb.like(cb.lower(root.get("description")), pattern, '\\'));
+        }
         Pageable newestFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
                 Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
         return transferRepository.findAll(spec, newestFirst);
+    }
+
+    /** A search term is cut to the longest description the form allows, so no query can be unbounded. */
+    private static String trimmed(String text) {
+        String value = text.trim();
+        return value.length() > MAX_SEARCH_LENGTH ? value.substring(0, MAX_SEARCH_LENGTH) : value;
+    }
+
+    /** Makes %, _ and the escape character match literally, so a search for "50%" is not a wildcard. */
+    private static String escapeLike(String text) {
+        return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     /** The same key with the same accounts and amount is a retry; anything else is a client mistake. */

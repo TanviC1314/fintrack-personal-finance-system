@@ -63,20 +63,23 @@ public class TransferController {
     /**
      * Lists the caller's transfers, newest first. Optional accountId matches either side of the transfer.
      * Optional from/to (inclusive ISO dates) narrow the list to transfers made in that range; a range the
-     * wrong way round simply matches nothing.
+     * wrong way round simply matches nothing. Optional q matches the description.
      */
     @Operation(summary = "List your transfers, newest first",
             description = "Optional accountId matches either side of the transfer. Optional from/to are "
                     + "inclusive dates (yyyy-MM-dd) on the transfer's own date, not on when it was recorded; "
-                    + "a range the wrong way round matches nothing.")
+                    + "a range the wrong way round matches nothing. Optional q matches anywhere in the "
+                    + "description, ignoring case; a transfer with no description never matches.")
     @GetMapping
     public PageResponse<TransferResponse> list(
             @AuthenticationPrincipal AuthenticatedUser caller,
             @RequestParam(required = false) UUID accountId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @Parameter(description = "Matches anywhere in the transfer's description, ignoring case.")
+            @RequestParam(required = false) String q,
             Pageable pageable) {
         return PageResponse.from(
-                transferService.list(caller.id(), accountId, from, to, pageable).map(TransferResponse::from));
+                transferService.list(caller.id(), accountId, from, to, q, pageable).map(TransferResponse::from));
     }
 }

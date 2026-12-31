@@ -80,6 +80,14 @@ class TransferApiIntegrationTest {
         return mockMvc.perform(request);
     }
 
+    /** A transfer with a description, so the description search can be tested against known wording. */
+    private ResultActions transferSaying(Session as, UUID from, UUID to, String amount, String description)
+            throws Exception {
+        return transferJson(as, newKey(), objectMapper.writeValueAsString(java.util.Map.of(
+                "sourceAccountId", from.toString(), "destinationAccountId", to.toString(),
+                "amount", new java.math.BigDecimal(amount), "description", description)));
+    }
+
     /** A transfer recorded on a given day, so the date filter can be tested against known dates. */
     private ResultActions transferOn(Session as, UUID from, UUID to, String amount, String date) throws Exception {
         return transferJson(as, newKey(), """
@@ -89,6 +97,15 @@ class TransferApiIntegrationTest {
 
     private ResultActions listTransfers(Session as, String query) throws Exception {
         return mockMvc.perform(get("/api/v1/transfers" + query).header(HttpHeaders.AUTHORIZATION, as.authorization()));
+    }
+
+    /**
+     * Searches by description. The term goes in as a parameter rather than inside the query string, so the
+     * server sees the real text (spaces, % and _ included) exactly as a browser would send it.
+     */
+    private ResultActions searchTransfers(Session as, String q, String query) throws Exception {
+        return mockMvc.perform(get("/api/v1/transfers" + query).param("q", q)
+                .header(HttpHeaders.AUTHORIZATION, as.authorization()));
     }
 
     private void assertBalances(String currentBalance, String savingsBalance) throws Exception {
@@ -396,6 +413,95 @@ class TransferApiIntegrationTest {
     @Test
     void aDateThatIsNotADateIsRejected() throws Exception {
         listTransfers(alice, "?from=last-tuesday").andExpect(status().isBadRequest());
+    }
+
+    // ---- listing: description search ----
+
+    @Test
+    void listCanBeSearchedByDescription() throws Exception {
+        transferSaying(alice, current, savings, "1.00", "Rent for March").andExpect(status().isCreated());
+        transferSaying(alice, current, savings, "2.00", "Holiday fund").andExpect(status().isCreated());
+
+        searchTransfers(alice, "rent", "")
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].amount").value(1.00));
+        // Anywhere in the text, not only at the start, and ignoring case.
+        searchTransfers(alice, "FUND", "")
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].amount").value(2.00));
+        searchTransfers(alice, "for march", "").andExpect(jsonPath("$.totalElements").value(1));
+        searchTransfers(alice, "  rent  ", "").andExpect(jsonPath("$.totalElements").value(1));
+        searchTransfers(alice, "mortgage", "").andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void aTransferWithNoDescriptionIsNotMatchedBySearchButIsStillListed() throws Exception {
+        transfer(alice, newKey(), current, savings, "1.00").andExpect(status().isCreated());
+        transferSaying(alice, current, savings, "2.00", "Rent").andExpect(status().isCreated());
+
+        searchTransfers(alice, "rent", "").andExpect(jsonPath("$.totalElements").value(1));
+        listTransfers(alice, "").andExpect(jsonPath("$.totalElements").value(2));
+    }
+
+    @Test
+    void anEmptySearchDoesNotNarrowTheList() throws Exception {
+        transferSaying(alice, current, savings, "1.00", "Rent").andExpect(status().isCreated());
+
+        searchTransfers(alice, "", "").andExpect(jsonPath("$.totalElements").value(1));
+        searchTransfers(alice, "   ", "").andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    void searchTreatsWildcardCharactersAsOrdinaryText() throws Exception {
+        transferSaying(alice, current, savings, "1.00", "Paid 50% of the deposit").andExpect(status().isCreated());
+        transferSaying(alice, current, savings, "2.00", "Holiday fund").andExpect(status().isCreated());
+
+        // "%" and "_" must match literally, or every search would return everything.
+        searchTransfers(alice, "50%", "")
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].amount").value(1.00));
+        searchTransfers(alice, "%", "").andExpect(jsonPath("$.totalElements").value(1));
+        searchTransfers(alice, "_", "").andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void searchCombinesWithTheAccountAndDateFilters() throws Exception {
+        UUID third = api.createAccount(alice, "Third", "0");
+        transferSaying(alice, current, savings, "1.00", "Rent for March").andExpect(status().isCreated());
+        transferSaying(alice, current, third, "2.00", "Rent for April").andExpect(status().isCreated());
+
+        searchTransfers(alice, "rent", "").andExpect(jsonPath("$.totalElements").value(2));
+        searchTransfers(alice, "rent", "?accountId=" + third)
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].amount").value(2.00));
+        searchTransfers(alice, "rent", "?to=1999-01-01").andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void searchNeverRevealsAnotherUsersTransfers() throws Exception {
+        UUID bobsSecond = api.createAccount(bob, "Bobs second", "0");
+        transferSaying(alice, current, savings, "1.00", "Rent for March").andExpect(status().isCreated());
+        transferSaying(bob, bobsAccount, bobsSecond, "9.00", "Rent for March").andExpect(status().isCreated());
+
+        // The same wording for each user returns only that user's own transfer.
+        searchTransfers(alice, "rent", "")
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].amount").value(1.00));
+        searchTransfers(bob, "rent", "")
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].amount").value(9.00));
+        // A search plus another user's account is still nothing.
+        searchTransfers(alice, "rent", "?accountId=" + bobsAccount)
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void aSearchLongerThanAnyDescriptionIsAcceptedAndMatchesNothing() throws Exception {
+        transferSaying(alice, current, savings, "1.00", "Rent").andExpect(status().isCreated());
+
+        searchTransfers(alice, "r".repeat(300), "")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
     }
 
     // ---- authentication ----

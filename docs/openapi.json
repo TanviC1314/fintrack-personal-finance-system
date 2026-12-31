@@ -1729,7 +1729,7 @@
     },
     "/api/v1/transfers" : {
       "get" : {
-        "description" : "Optional accountId matches either side of the transfer. Optional from/to are inclusive dates (yyyy-MM-dd) on the transfer's own date, not on when it was recorded; a range the wrong way round matches nothing.",
+        "description" : "Optional accountId matches either side of the transfer. Optional from/to are inclusive dates (yyyy-MM-dd) on the transfer's own date, not on when it was recorded; a range the wrong way round matches nothing. Optional q matches anywhere in the description, ignoring case; a transfer with no description never matches.",
         "operationId" : "list",
         "parameters" : [ {
           "in" : "query",
@@ -1753,6 +1753,14 @@
           "required" : false,
           "schema" : {
             "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Matches anywhere in the transfer's description, ignoring case.",
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
             "type" : "string"
           }
         }, {
