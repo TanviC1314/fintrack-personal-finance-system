@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, Download } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { accountsApi } from '../../api/accounts'
 import { describeError } from '../../api/client'
@@ -13,6 +13,7 @@ import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States'
 import { useToast } from '../../components/ui/Toast'
 import { downloadCsv, transfersToCsv } from '../../lib/csvExport'
 import { currentMonth, formatDate, formatMoney, monthRange, shiftMonth } from '../../lib/format'
+import { useFocusShortcut } from '../../lib/useFocusShortcut'
 import { TransferForm } from './TransferForm'
 
 const PAGE_SIZE = 10
@@ -27,22 +28,28 @@ export default function TransfersPage() {
   const accountId = params.get('accountId') ?? ''
   const from = params.get('from') ?? ''
   const to = params.get('to') ?? ''
+  const q = params.get('q') ?? ''
   const page = Math.max(0, Number(params.get('page') ?? 0) || 0)
   const [exporting, setExporting] = useState(false)
   const toast = useToast()
   const accounts = useQuery({ queryKey: ['accounts', { includeArchived: true }], queryFn: () => accountsApi.list(true) })
   // The server reads from/to as inclusive bounds on the transfer's own date, so the dates are sent as written.
-  const listFilter = { accountId: accountId || undefined, from: from || undefined, to: to || undefined }
+  const listFilter = {
+    accountId: accountId || undefined,
+    from: from || undefined,
+    to: to || undefined,
+    q: q || undefined,
+  }
   const transfers = useQuery({
-    queryKey: ['transfers', { page, accountId, from, to }],
+    queryKey: ['transfers', { page, accountId, from, to, q }],
     queryFn: () => transfersApi.list({ page, size: PAGE_SIZE, ...listFilter }),
     placeholderData: (previous) => previous,
   })
-  const isFiltered = Boolean(accountId || from || to)
+  const isFiltered = Boolean(accountId || from || to || q)
 
   /** Changing a filter starts again from the first page: page numbers do not carry over. */
-  const setFilter = (patch: { accountId?: string; from?: string; to?: string }) => {
-    const next = { accountId, from, to, ...patch }
+  const setFilter = (patch: { accountId?: string; from?: string; to?: string; q?: string }) => {
+    const next = { accountId, from, to, q, ...patch }
     const query = new URLSearchParams()
     for (const [key, value] of Object.entries(next)) {
       if (value) query.set(key, value)
@@ -58,6 +65,24 @@ export default function TransfersPage() {
     else query.set('page', String(target))
     setParams(query)
   }
+
+  // The box keeps its own text so typing is instant; the URL (and so the API call) follows after a pause.
+  const searchRef = useRef<HTMLInputElement>(null)
+  useFocusShortcut(searchRef, '/')
+  const [text, setText] = useState(q)
+  const [seenQ, setSeenQ] = useState(q)
+  if (seenQ !== q) {
+    // The URL changed from elsewhere (for example Clear filters): show what it now says.
+    setSeenQ(q)
+    setText(q)
+  }
+  useEffect(() => {
+    if (text === q) return
+    const timer = setTimeout(() => setFilter({ q: text }), 300)
+    return () => clearTimeout(timer)
+    // setFilter is rebuilt every render; only a change in the typed text or the URL should reschedule.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text, q])
 
   const active = (accounts.data ?? []).filter((a) => a.status === 'ACTIVE')
   const account = (id: string) => accounts.data?.find((a) => a.id === id)
@@ -121,6 +146,16 @@ export default function TransfersPage() {
               )}
             </h2>
             <div className="flex flex-wrap items-center gap-3">
+              <input
+                ref={searchRef}
+                type="search"
+                maxLength={255}
+                placeholder="Search description"
+                aria-label="Search transfer description"
+                className={selectClasses}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+              />
               <Button variant="ghost" onClick={() => filterByMonth(currentMonth())}>This month</Button>
               <Button variant="ghost" onClick={() => filterByMonth(shiftMonth(currentMonth(), -1))}>Last month</Button>
               {(accounts.data?.length ?? 0) > 1 && (
@@ -176,11 +211,13 @@ export default function TransfersPage() {
           ) : transfers.data.totalElements === 0 ? (
             isFiltered ? (
               <EmptyState
-                title={from || to ? 'No transfers match these filters' : 'No transfers for this account'}
+                title={q || from || to ? 'No transfers match these filters' : 'No transfers for this account'}
                 message={
-                  from || to
-                    ? 'Nothing moved between these dates. Try widening the range.'
-                    : 'Nothing has moved in or out of it yet.'
+                  q
+                    ? 'No transfer says that. A transfer with no description is never matched by a search.'
+                    : from || to
+                      ? 'Nothing moved between these dates. Try widening the range.'
+                      : 'Nothing has moved in or out of it yet.'
                 }
                 action={
                   <Button variant="secondary" onClick={clearFilters}>

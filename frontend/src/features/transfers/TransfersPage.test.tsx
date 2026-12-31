@@ -276,3 +276,98 @@ describe('TransfersPage date range filter', () => {
     })
   })
 })
+
+describe('TransfersPage description search', () => {
+  beforeEach(() => {
+    vi.stubGlobal('URL', Object.assign(URL, {
+      createObjectURL: vi.fn(() => 'blob:csv'),
+      revokeObjectURL: vi.fn(),
+    }))
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('asks for no search term until something is typed', async () => {
+    const fetchMock = renderPage()
+
+    await screen.findByText('Rainy day', { exact: false })
+    expect(transferCalls(fetchMock).every((url) => !url.includes('q='))).toBe(true)
+  })
+
+  it('sends the typed words to the server rather than filtering the page in the browser', async () => {
+    const fetchMock = renderPage()
+    await screen.findByText('Rainy day', { exact: false })
+
+    await userEvent.type(screen.getByLabelText('Search transfer description'), 'rainy')
+
+    await waitFor(() => expect(transferCalls(fetchMock).at(-1)).toContain('q=rainy'))
+  })
+
+  it('keeps the account filter when words are typed, and starts again from the first page', async () => {
+    const fetchMock = renderPage()
+    await screen.findByText('Rainy day', { exact: false })
+    await userEvent.selectOptions(screen.getByLabelText('Account'), 'a2')
+    await waitFor(() => expect(transferCalls(fetchMock).at(-1)).toContain('accountId=a2'))
+
+    await userEvent.type(screen.getByLabelText('Search transfer description'), 'rent')
+
+    await waitFor(() => {
+      const last = transferCalls(fetchMock).at(-1) ?? ''
+      expect(last).toContain('accountId=a2')
+      expect(last).toContain('q=rent')
+      expect(last).toContain('page=0')
+    })
+  })
+
+  it('exports the transfers the search matched, not the whole history', async () => {
+    const fetchMock = renderPage()
+    await screen.findByText('Rainy day', { exact: false })
+    await userEvent.type(screen.getByLabelText('Search transfer description'), 'rainy')
+    await waitFor(() => expect(transferCalls(fetchMock).at(-1)).toContain('q=rainy'))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Export transfers as CSV' }))
+
+    await waitFor(() => {
+      const exportCall = transferCalls(fetchMock).find((url) => url.includes('size=1000'))
+      expect(exportCall).toContain('q=rainy')
+    })
+  })
+
+  it('says when no transfer says that, and offers a way back', async () => {
+    const fetchMock = renderPage([current, savings], [])
+    await screen.findByText('No transfers yet')
+
+    await userEvent.type(screen.getByLabelText('Search transfer description'), 'mortgage')
+    expect(await screen.findByText('No transfers match these filters')).toBeInTheDocument()
+    expect(screen.getByText(/never matched by a search/)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show all transfers' }))
+
+    expect(await screen.findByText('No transfers yet')).toBeInTheDocument()
+    await waitFor(() => expect(transferCalls(fetchMock).at(-1)).not.toContain('q='))
+  })
+
+  it('empties the box when every filter is cleared', async () => {
+    renderPage()
+    await screen.findByText('Rainy day', { exact: false })
+    const box = screen.getByLabelText('Search transfer description')
+    await userEvent.type(box, 'rainy')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument())
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+
+    await waitFor(() => expect(box).toHaveValue(''))
+  })
+
+  it('focuses the search box when / is pressed', async () => {
+    renderPage()
+    await screen.findByText('Rainy day', { exact: false })
+
+    await userEvent.keyboard('/')
+
+    expect(screen.getByLabelText('Search transfer description')).toHaveFocus()
+  })
+})
