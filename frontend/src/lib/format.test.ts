@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currentMonth, formatDate, formatMoney, formatMonth, formatMonthShort, monthRange, plural, shiftMonth } from './format'
+import { currentMonth, currentWeekRange, formatDate, formatMoney, formatMonth, formatMonthShort, monthRange, plural, shiftMonth } from './format'
 
 describe('monthRange', () => {
   it('covers the whole month, including short and leap months', () => {
@@ -48,6 +48,26 @@ describe('dates', () => {
     expect(shiftMonth('2025-12', 1)).toBe('2026-01')
     expect(shiftMonth('2025-03', 0)).toBe('2025-03')
     expect(shiftMonth('2025-03', -15)).toBe('2023-12')
+  })
+})
+
+describe('currentWeekRange', () => {
+  it('gives Monday-to-Sunday around a mid-week day', () => {
+    // 2026-12-30 is a Wednesday
+    const result = currentWeekRange(new Date('2026-12-30'))
+    expect(result).toEqual({ from: '2026-12-28', to: '2027-01-03' })
+  })
+
+  it('handles a Sunday as the last day of the week', () => {
+    // 2027-01-03 is a Sunday
+    const result = currentWeekRange(new Date('2027-01-03'))
+    expect(result).toEqual({ from: '2026-12-28', to: '2027-01-03' })
+  })
+
+  it('handles a Monday as the first day of the week', () => {
+    // 2026-12-28 is a Monday
+    const result = currentWeekRange(new Date('2026-12-28'))
+    expect(result).toEqual({ from: '2026-12-28', to: '2027-01-03' })
   })
 })
 

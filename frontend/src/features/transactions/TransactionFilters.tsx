@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Account, Category } from '../../api/types'
 import { Button } from '../../components/ui/Button'
 import { isImpossibleAmountRange } from '../../lib/amountRange'
-import { currentMonth, monthRange, shiftMonth } from '../../lib/format'
+import { currentMonth, currentWeekRange, monthRange, shiftMonth } from '../../lib/format'
 import { useFocusShortcut } from '../../lib/useFocusShortcut'
 
 /** Special sentinel in the categoryId select to mean "no category assigned". */
@@ -79,11 +79,11 @@ export function TransactionFilters({
       <div role="group" aria-label="Quick date ranges" className="flex flex-wrap gap-2 sm:col-span-2 md:col-span-3 xl:col-span-6">
         {(
           [
-            ['This month', 0],
-            ['Last month', -1],
+            ['This week', currentWeekRange()],
+            ['This month', monthRange(currentMonth())],
+            ['Last month', monthRange(shiftMonth(currentMonth(), -1))],
           ] as const
-        ).map(([label, delta]) => {
-          const range = monthRange(shiftMonth(currentMonth(), delta))
+        ).map(([label, range]) => {
           const active = values.from === range.from && values.to === range.to
           return (
             <button

@@ -43,6 +43,18 @@ export function monthRange(month: string): { from: string; to: string } {
   return { from: `${month}-01`, to: `${month}-${lastDay}` }
 }
 
+/** The Monday–Sunday range of the week that contains `now`, as yyyy-MM-dd strings. */
+export function currentWeekRange(now: Date = new Date()): { from: string; to: string } {
+  const day = now.getDay() // 0 = Sunday, 1 = Monday, …
+  const diffToMonday = (day === 0 ? -6 : 1 - day)
+  const toISO = (d: Date) => d.toISOString().slice(0, 10)
+  const monday = new Date(now)
+  monday.setDate(now.getDate() + diffToMonday)
+  const sunday = new Date(monday)
+  sunday.setDate(monday.getDate() + 6)
+  return { from: toISO(monday), to: toISO(sunday) }
+}
+
 /** "transaction" becomes "transactions" and "entry" becomes "entries". */
 export function plural(noun: string): string {
   return /[^aeiou]y$/.test(noun) ? `${noun.slice(0, -1)}ies` : `${noun}s`

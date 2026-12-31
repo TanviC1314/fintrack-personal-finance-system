@@ -126,6 +126,29 @@ describe('TransactionsPage', () => {
     }
   })
 
+  it('filters to the current week with one click and removes it with a second', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    // 2025-03-05 is a Wednesday; Mon=03, Sun=09
+    vi.setSystemTime(new Date(2025, 2, 5))
+    try {
+      renderPage()
+      await screen.findByText('Lunch')
+      const lastParams = () => new URL(listCalls().at(-1)!, 'http://localhost').searchParams
+      const button = () => screen.getByRole('button', { name: 'This week' })
+
+      await userEvent.click(button())
+      await waitFor(() => expect(lastParams().get('from')).toBe('2025-03-03'))
+      expect(lastParams().get('to')).toBe('2025-03-09')
+      expect(button()).toHaveAttribute('aria-pressed', 'true')
+
+      await userEvent.click(button())
+      await waitFor(() => expect(button()).toHaveAttribute('aria-pressed', 'false'))
+      expect(screen.getByLabelText('From')).toHaveValue('')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('requests a new list when a filter changes and offers to clear it', async () => {
     renderPage()
     await screen.findByText('Lunch')
