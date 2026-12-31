@@ -107,6 +107,7 @@ export function CategoriesModal({ onClose }: { onClose: () => void }) {
   const toast = useToast()
   const refresh = useRefreshMoneyData()
   const [formError, setFormError] = useState<string | null>(null)
+  const [filterText, setFilterText] = useState('')
   const categories = useQuery({ queryKey: ['categories'], queryFn: () => categoriesApi.list() })
   const {
     register,
@@ -141,7 +142,17 @@ export function CategoriesModal({ onClose }: { onClose: () => void }) {
       </form>
       {formError && <div className="mt-3"><Alert>{formError}</Alert></div>}
 
-      <div className="mt-5 max-h-72 overflow-y-auto">
+      {categories.isSuccess && categories.data.length > 3 && (
+        <input
+          type="search"
+          aria-label="Filter categories"
+          placeholder="Filter…"
+          value={filterText}
+          onChange={(e) => setFilterText(e.target.value)}
+          className="mt-4 block w-full rounded-lg border-0 bg-slate-50 py-1.5 pl-3 pr-3 text-sm text-slate-900 ring-1 ring-inset ring-slate-200 placeholder:text-slate-400 focus:ring-2 focus:ring-brand-600"
+        />
+      )}
+      <div className="mt-3 max-h-72 overflow-y-auto">
         {categories.isPending ? (
           <Skeleton className="h-24 w-full" />
         ) : categories.isError ? (
@@ -149,11 +160,18 @@ export function CategoriesModal({ onClose }: { onClose: () => void }) {
         ) : categories.data.length === 0 ? (
           <p className="py-6 text-center text-sm text-slate-500">No categories yet. Add one above.</p>
         ) : (
-          <ul className="divide-y divide-slate-100">
-            {categories.data.map((c) => (
-              <CategoryRow key={c.id} category={c} onChanged={() => void refresh()} />
-            ))}
-          </ul>
+          <>
+            <ul className="divide-y divide-slate-100">
+              {categories.data
+                .filter((c) => !filterText || c.name.toLowerCase().includes(filterText.toLowerCase()))
+                .map((c) => (
+                  <CategoryRow key={c.id} category={c} onChanged={() => void refresh()} />
+                ))}
+            </ul>
+            {filterText && categories.data.filter((c) => c.name.toLowerCase().includes(filterText.toLowerCase())).length === 0 && (
+              <p className="py-4 text-center text-sm text-slate-500">No categories match.</p>
+            )}
+          </>
         )}
       </div>
     </Modal>

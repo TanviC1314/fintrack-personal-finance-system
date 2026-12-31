@@ -71,6 +71,26 @@ describe('CategoriesModal', () => {
     expect(deleteButton).toHaveAttribute('title', 'Used by 3 transactions, so it cannot be deleted')
   })
 
+  it('filters the category list as the user types in the search box', async () => {
+    const user = userEvent.setup()
+    renderModal([
+      category({ id: 'c1', name: 'Groceries' }),
+      category({ id: 'c2', name: 'Travel' }),
+      category({ id: 'c3', name: 'Transport' }),
+      category({ id: 'c4', name: 'Rent' }),
+    ])
+
+    await screen.findByText('Groceries')
+    expect(screen.getByText('Travel')).toBeInTheDocument()
+
+    await user.type(screen.getByRole('searchbox', { name: 'Filter categories' }), 'tr')
+
+    expect(screen.getByText('Travel')).toBeInTheDocument()
+    expect(screen.getByText('Transport')).toBeInTheDocument()
+    expect(screen.queryByText('Groceries')).not.toBeInTheDocument()
+    expect(screen.queryByText('Rent')).not.toBeInTheDocument()
+  })
+
   it('still offers to delete a category nothing uses, and asks the server to remove it', async () => {
     const fetchMock = renderModal([category()])
     await screen.findByText('Not used yet')
