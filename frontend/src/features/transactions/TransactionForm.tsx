@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
+import { budgetsApi } from '../../api/budgets'
 import { categoriesApi } from '../../api/categories'
 import { ApiError, describeError } from '../../api/client'
 import { transactionsApi } from '../../api/transactions'
@@ -10,6 +11,7 @@ import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { SelectField, TextField } from '../../components/ui/Field'
 import { useToast } from '../../components/ui/Toast'
+import { budgetImpact, type BudgetImpact } from '../../lib/budgetImpact'
 import { formatMoney } from '../../lib/format'
 import { lastAccount } from '../../lib/lastAccount'
 import { parseMoney } from '../../lib/money'
@@ -23,6 +25,22 @@ function stillThere(options: { id: string }[], id: string | null | undefined): s
 
 /** The datalist the description field reads its suggestions from. */
 const DESCRIPTION_OPTIONS = 'tx-description-options'
+
+/**
+ * The budget line shown under the category, in plain words: where the budget stands now, and then what
+ * this entry would do to it once an amount has been typed.
+ */
+function describeBudget(impact: BudgetImpact): string {
+  const { categoryName: name, currency, amount, remainingBefore, remainingAfter } = impact
+  const standing =
+    remainingBefore < 0
+      ? `${name}: ${formatMoney(-remainingBefore, currency)} over the ${formatMoney(amount, currency)} budget for this month.`
+      : `${name}: ${formatMoney(remainingBefore, currency)} left of ${formatMoney(amount, currency)} this month.`
+  if (remainingAfter === null) return standing
+  return remainingAfter < 0
+    ? `${standing} This one takes it ${formatMoney(-remainingAfter, currency)} over.`
+    : `${standing} This one leaves ${formatMoney(remainingAfter, currency)}.`
+}
 
 interface Props {
   accounts: Account[]
@@ -79,6 +97,34 @@ export function TransactionForm({ accounts, categories, transaction, template, o
   const selectedCategory = useWatch({ control, name: 'categoryId' })
   const selectedAccountId = useWatch({ control, name: 'accountId' })
   const selectedAccount = accounts.find((a) => a.id === selectedAccountId)
+
+  // Where the category's budget stands, so money out can be weighed against the limit while it is written.
+  // Income is not budgeted, and a brand-new category cannot have a budget yet, so neither asks.
+  const typedAmount = useWatch({ control, name: 'amount' }) ?? ''
+  const typedDate = useWatch({ control, name: 'transactionDate' }) ?? ''
+  const watchedType = useWatch({ control, name: 'type' })
+  const expenseAccount = editing ? accounts.find((a) => a.id === transaction.accountId) : selectedAccount
+  const isExpense = editing ? transaction.type === 'EXPENSE' : watchedType === 'EXPENSE'
+  const budgetMonth = /^\d{4}-\d{2}-\d{2}$/.test(typedDate) ? typedDate.slice(0, 7) : ''
+  const asksForBudget =
+    isExpense && budgetMonth !== '' && expenseAccount !== undefined && selectedCategory !== '' && selectedCategory !== NEW_CATEGORY
+  const monthBudgets = useQuery({
+    queryKey: ['budgets', budgetMonth, false, expenseAccount?.currency],
+    queryFn: () => budgetsApi.list(budgetMonth, false, expenseAccount?.currency),
+    enabled: asksForBudget,
+    staleTime: 60_000,
+  })
+  // A failed or empty answer simply means no line: the form never blocks on it.
+  const impact = asksForBudget
+    ? budgetImpact(monthBudgets.data ?? [], {
+        categoryId: selectedCategory,
+        currency: expenseAccount?.currency,
+        month: budgetMonth,
+        amount: typedAmount,
+        // The server's `spent` already counts the expense being edited, so only the change counts again.
+        alreadyCounted: editing && transaction.type === 'EXPENSE' ? transaction.amount : undefined,
+      })
+    : null
 
   const save = useMutation({
     mutationFn: async (values: TransactionFormValues) => {
@@ -191,6 +237,15 @@ export function TransactionForm({ accounts, categories, transaction, template, o
       </SelectField>
       {selectedCategory === NEW_CATEGORY && (
         <TextField id="tx-new-category" label="New category name" placeholder="e.g. Groceries" error={errors.newCategory?.message} {...register('newCategory')} />
+      )}
+      {impact && (
+        <p
+          className={`-mt-2 text-xs ${
+            (impact.remainingAfter ?? impact.remainingBefore) < 0 ? 'font-medium text-amber-700' : 'text-slate-500'
+          }`}
+        >
+          {describeBudget(impact)}
+        </p>
       )}
 
       <TextField

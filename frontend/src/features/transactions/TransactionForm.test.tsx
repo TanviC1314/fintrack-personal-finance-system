@@ -182,6 +182,135 @@ describe('TransactionForm', () => {
     expect(await screen.findByText('Insufficient funds in the account')).toBeInTheDocument()
   })
 
+  describe('the budget the entry counts against', () => {
+    const budget = (overrides: Record<string, unknown> = {}) => ({
+      id: 'b1',
+      categoryId: 'c1',
+      categoryName: 'Food',
+      month: todayIso().slice(0, 7),
+      currency: 'EUR',
+      amount: 300,
+      spent: 100,
+      remaining: 200,
+      utilisationPercent: 33.3,
+      exceeded: false,
+      ...overrides,
+    })
+
+    const withBudgets = (budgets: unknown[]) =>
+      fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+        if (init?.method === 'POST') return json({ id: 't1' }, 201)
+        if (String(url).includes('/budgets')) return json(budgets)
+        return json([])
+      })
+
+    function renderEdit(transaction: Transaction) {
+      render(
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <ToastProvider>
+            <TransactionForm
+              accounts={twoAccounts}
+              categories={categories}
+              transaction={transaction}
+              onDone={vi.fn()}
+              onCancel={vi.fn()}
+            />
+          </ToastProvider>
+        </QueryClientProvider>,
+      )
+    }
+
+    it('says what is left of the budget once a category is chosen', async () => {
+      withBudgets([budget()])
+      renderForm()
+
+      await userEvent.selectOptions(screen.getByLabelText('Category'), 'c1')
+
+      expect(await screen.findByText('Food: €200.00 left of €300.00 this month.')).toBeInTheDocument()
+    })
+
+    it('says what this entry would leave as the amount is typed', async () => {
+      withBudgets([budget()])
+      renderForm()
+
+      await userEvent.selectOptions(screen.getByLabelText('Category'), 'c1')
+      await screen.findByText(/left of/)
+      await userEvent.type(screen.getByLabelText('Amount'), '25.50')
+
+      expect(await screen.findByText('Food: €200.00 left of €300.00 this month. This one leaves €174.50.')).toBeInTheDocument()
+    })
+
+    it('warns when the entry would take the budget past its limit', async () => {
+      withBudgets([budget({ spent: 290, remaining: 10 })])
+      renderForm()
+
+      await userEvent.selectOptions(screen.getByLabelText('Category'), 'c1')
+      await userEvent.type(screen.getByLabelText('Amount'), '40')
+
+      const line = await screen.findByText(/This one takes it €30.00 over\./)
+      expect(line).toHaveTextContent('Food: €10.00 left of €300.00 this month.')
+      expect(line.className).toContain('text-amber-700')
+    })
+
+    it('says so when the budget is already overspent', async () => {
+      withBudgets([budget({ spent: 312, remaining: -12, exceeded: true })])
+      renderForm()
+
+      await userEvent.selectOptions(screen.getByLabelText('Category'), 'c1')
+
+      expect(await screen.findByText('Food: €12.00 over the €300.00 budget for this month.')).toBeInTheDocument()
+    })
+
+    it('counts only the change when an existing expense is edited', async () => {
+      withBudgets([budget({ spent: 100 })])
+      renderEdit({ ...original, amount: 20, transactionDate: todayIso() })
+
+      // The 20.00 already in `spent` is this transaction's own, so €220.00 is free for it.
+      expect(await screen.findByText(/Food: €220\.00 left of €300\.00 this month\./)).toBeInTheDocument()
+    })
+
+    it('says nothing for income, for an unbudgeted category or before a category is chosen', async () => {
+      withBudgets([budget()])
+      renderForm()
+
+      expect(screen.queryByText(/left of/)).not.toBeInTheDocument() // no category yet
+
+      await userEvent.click(screen.getByLabelText('Income'))
+      await userEvent.selectOptions(screen.getByLabelText('Category'), 'c1')
+      await waitFor(() => expect(screen.queryByText(/left of/)).not.toBeInTheDocument())
+
+      expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('/budgets'))).toHaveLength(0)
+    })
+
+    it('stays quiet when the month has no budget for that category', async () => {
+      withBudgets([budget({ categoryId: 'other', categoryName: 'Rent' })])
+      renderForm()
+
+      await userEvent.selectOptions(screen.getByLabelText('Category'), 'c1')
+      await waitFor(() =>
+        expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('/budgets')).length).toBeGreaterThan(0),
+      )
+
+      expect(screen.queryByText(/left of/)).not.toBeInTheDocument()
+    })
+
+    it('carries on without a line when the budgets cannot be read', async () => {
+      fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+        if (init?.method === 'POST') return json({ id: 't1' }, 201)
+        if (String(url).includes('/budgets')) return json({ title: 'Server error' }, 500)
+        return json([])
+      })
+      renderForm()
+
+      await userEvent.selectOptions(screen.getByLabelText('Category'), 'c1')
+      await userEvent.type(screen.getByLabelText('Amount'), '12.50')
+      await userEvent.click(screen.getByRole('button', { name: 'Add transaction' }))
+
+      await waitFor(() => expect(postedBodies(fetchMock, '/transactions')).toHaveLength(1))
+      expect(screen.queryByText(/left of/)).not.toBeInTheDocument()
+    })
+  })
+
   describe('past descriptions', () => {
     const withDescriptions = (values: string[]) =>
       fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
